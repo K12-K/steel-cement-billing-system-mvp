@@ -110,7 +110,7 @@ export function generateInvoicePdfFromData(
   const rowH = 7.5;
 
   const fullCustomerAddress = toPdfSafeText(
-    [bill.customer_address, bill.customer_taluko, bill.customer_district, bill.customer_state]
+    [bill.customer_address, bill.customer_village, bill.customer_state]
       .filter(Boolean)
       .join(', '),
     '-'
@@ -166,12 +166,34 @@ export function generateInvoicePdfFromData(
   }
 
   pdf.setFontSize(8);
+  const statusLabel =
+    bill.payment_source === 'khata'
+      ? `KHATA (${toPdfSafeText(bill.khata_number, 'A/C')})`
+      : bill.payment_status.toUpperCase();
   pdf.setTextColor(
-    bill.payment_status === 'Full Paid' ? 6 : bill.payment_status === 'Partial Paid' ? 180 : 159,
-    bill.payment_status === 'Full Paid' ? 95 : bill.payment_status === 'Partial Paid' ? 83 : 18,
-    bill.payment_status === 'Full Paid' ? 70 : bill.payment_status === 'Partial Paid' ? 9 : 57
+    bill.payment_source === 'khata'
+      ? 55
+      : bill.payment_status === 'Full Paid'
+      ? 6
+      : bill.payment_status === 'Partial Paid'
+      ? 180
+      : 159,
+    bill.payment_source === 'khata'
+      ? 48
+      : bill.payment_status === 'Full Paid'
+      ? 95
+      : bill.payment_status === 'Partial Paid'
+      ? 83
+      : 18,
+    bill.payment_source === 'khata'
+      ? 163
+      : bill.payment_status === 'Full Paid'
+      ? 70
+      : bill.payment_status === 'Partial Paid'
+      ? 9
+      : 57
   );
-  pdf.text(bill.payment_status.toUpperCase(), margin + col1W + col2W + col3W / 2, currentY + 5, {
+  pdf.text(statusLabel, margin + col1W + col2W + col3W / 2, currentY + 5, {
     align: 'center',
   });
 
@@ -324,7 +346,18 @@ export function generateInvoicePdfFromData(
   const wordsLines = pdf.splitTextToSize(words, leftSummaryW - 6);
   pdf.text(wordsLines, margin + 3, calcY + 9.5);
 
-  if (bill.paid_amount > 0 || bill.pending_amount > 0) {
+  if (bill.payment_source === 'khata') {
+    pdf.setFont('helvetica', 'bold');
+    pdf.setFontSize(7.5);
+    pdf.setTextColor(55, 48, 163);
+    pdf.text(`Paid via Khata ${toPdfSafeText(bill.khata_number)}`, margin + 3, calcY + summaryBoxH - 2.5);
+    if (bill.khata_balance_after !== undefined) {
+      pdf.setTextColor(bill.khata_balance_after >= 0 ? 6 : 185, bill.khata_balance_after >= 0 ? 95 : 28, bill.khata_balance_after >= 0 ? 70 : 28);
+      pdf.text(`Khata Rem: ${formatRs(bill.khata_balance_after)}`, rightStartX - 3, calcY + summaryBoxH - 2.5, {
+        align: 'right',
+      });
+    }
+  } else if (bill.paid_amount > 0 || bill.pending_amount > 0) {
     pdf.setFont('helvetica', 'bold');
     pdf.setFontSize(7.5);
     pdf.setTextColor(6, 95, 70);

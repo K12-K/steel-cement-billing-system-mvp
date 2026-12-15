@@ -9,7 +9,8 @@ import {
   History,
   CheckCircle2,
   FileText,
-  Loader2
+  Loader2,
+  BookOpenCheck
 } from 'lucide-react';
 import { Bill } from '../types';
 import { api } from '../services/api';
@@ -172,6 +173,43 @@ export const BillDetail: React.FC<BillDetailProps> = ({ billId, onNavigate }) =>
           </button>
         </div>
       </div>
+
+      {bill.payment_source === 'khata' && (
+        <div className="print:hidden p-4 bg-indigo-950/30 border border-indigo-500/30 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 max-w-4xl mx-auto">
+          <div className="flex items-start gap-2.5 text-xs">
+            <BookOpenCheck className="w-4 h-4 text-indigo-400 shrink-0 mt-0.5" />
+            <div>
+              <div className="font-bold text-indigo-200">
+                Settled via Customer Khata {bill.khata_number || ''}
+              </div>
+              <div className="text-slate-300 mt-0.5">
+                {bill.khata_balance_before !== undefined && bill.khata_balance_after !== undefined ? (
+                  <>
+                    Khata Balance Before Bill:{' '}
+                    <strong>
+                      {bill.khata_balance_before < 0 ? '-' : ''}₹{Math.abs(bill.khata_balance_before).toLocaleString('en-IN')}
+                    </strong>{' '}
+                    &rarr; Remaining After Bill:{' '}
+                    <strong className={bill.khata_balance_after >= 0 ? 'text-emerald-400' : 'text-rose-400'}>
+                      {bill.khata_balance_after < 0 ? '-' : ''}₹{Math.abs(bill.khata_balance_after).toLocaleString('en-IN')}
+                    </strong>
+                  </>
+                ) : (
+                  'Amount charged directly to customer Khata.'
+                )}
+              </div>
+            </div>
+          </div>
+          {bill.customer_id && (
+            <button
+              onClick={() => onNavigate('customer-khata', bill.customer_id!)}
+              className="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold shrink-0 self-start sm:self-auto"
+            >
+              Open Customer Khata
+            </button>
+          )}
+        </div>
+      )}
 
       {/* Main Invoice Document (Responsive & Screen-friendly, Printable & Exportable) */}
       <div className="w-full overflow-hidden sm:overflow-visible">

@@ -383,14 +383,27 @@ export const Bills: React.FC<BillsProps> = ({ onNavigate }) => {
 
                     {/* Status Badge */}
                     <td className="py-3 px-4 text-center whitespace-nowrap">
-                      <span className={`px-2 py-0.5 rounded text-[10px] font-semibold ${bill.payment_status === 'Full Paid'
-                          ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
-                          : bill.payment_status === 'Partial Paid'
-                            ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
-                            : 'bg-rose-500/20 text-rose-300 border border-rose-500/30'
-                        }`}>
-                        {bill.payment_status}
-                      </span>
+                      {bill.payment_source === 'khata' ? (
+                        <div className="inline-flex flex-col items-center gap-0.5">
+                          <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
+                            Paid via Khata
+                          </span>
+                          {bill.khata_number && (
+                            <span className="text-[10px] font-mono text-slate-400">
+                              {bill.khata_number}
+                            </span>
+                          )}
+                        </div>
+                      ) : (
+                        <span className={`px-2 py-0.5 rounded text-[10px] font-semibold ${bill.payment_status === 'Full Paid'
+                            ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
+                            : bill.payment_status === 'Partial Paid'
+                              ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
+                              : 'bg-rose-500/20 text-rose-300 border border-rose-500/30'
+                          }`}>
+                          {bill.payment_status}
+                        </span>
+                      )}
                     </td>
 
                     {/* Actions */}

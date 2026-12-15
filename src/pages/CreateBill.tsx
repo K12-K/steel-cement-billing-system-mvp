@@ -14,9 +14,11 @@ import {
   Check,
   Hash,
   Hammer,
-  Tag
+  Tag,
+  BookOpenCheck,
+  Package
 } from 'lucide-react';
-import { Customer, Product, LaborChargeItem } from '../types';
+import { Customer, Product, LaborChargeItem, Khata } from '../types';
 import { api } from '../services/api';
 import { useToast } from '../context/ToastContext';
 import { BillConfirmationModal } from './BillConfirmationModal';
@@ -62,8 +64,7 @@ export const CreateBill: React.FC<CreateBillProps> = ({ onNavigate, initialCusto
   const [customerName, setCustomerName] = useState<string>('');
   const [customerPhone, setCustomerPhone] = useState<string>('');
   const [customerAddress, setCustomerAddress] = useState<string>('');
-  const [customerTaluko, setCustomerTaluko] = useState<string>('');
-  const [customerDistrict, setCustomerDistrict] = useState<string>('');
+  const [customerVillage, setCustomerVillage] = useState<string>('');
   const [customerState, setCustomerState] = useState<string>('Gujarat');
   const [saveCustomer, setSaveCustomer] = useState<boolean>(true);
 
@@ -80,9 +81,12 @@ export const CreateBill: React.FC<CreateBillProps> = ({ onNavigate, initialCusto
   // Net Discount
   const [discountAmount, setDiscountAmount] = useState<string>('');
 
+  // Active Customer Khata
+  const [activeKhata, setActiveKhata] = useState<Khata | null>(null);
+  const [loadingKhata, setLoadingKhata] = useState<boolean>(false);
+
   // Payment & Manual Reminder Section
-  const [paymentStatus, setPaymentStatus] = useState<'Pending' | 'Partial Paid' | 'Full Paid'>('Partial Paid');
-  const [paidAmount, setPaidAmount] = useState<string>('');
+  const [paymentStatus, setPaymentStatus] = useState<'Khata' | 'Full Paid' | 'Pending'>('Full Paid');
   const [paymentMode, setPaymentMode] = useState<string>('Cash');
   const [reminderDate, setReminderDate] = useState<string>('');
   const [reminderTime, setReminderTime] = useState<string>('');
@@ -94,16 +98,97 @@ export const CreateBill: React.FC<CreateBillProps> = ({ onNavigate, initialCusto
   const [isSaving, setIsSaving] = useState<boolean>(false);
   const [validationError, setValidationError] = useState<string | null>(null);
 
+  const getVariantStandardPrice = useCallback(
+    (variantId: string): number | null => {
+      for (const p of products) {
+        const v = p.variants.find(item => item.id === variantId);
+        if (v) return v.price;
+      }
+      return null;
+    },
+    [products]
+  );
+
+  const revertKhataRatesIfNeeded = useCallback(
+    (khata: Khata | null) => {
+      if (!khata || !khata.stock_items || khata.stock_items.length === 0) return;
+      setItems(prev =>
+        prev.map(it => {
+          const st = khata.stock_items.find(s => s.variant_id === it.variantId);
+          if (!st) return it;
+          const stdPrice = getVariantStandardPrice(it.variantId);
+          if (stdPrice === null) return it;
+          if (Math.abs((parseFloat(it.rate) || 0) - st.rate) > 0.001) return it;
+          const qty = parseFloat(it.quantity) || 0;
+          return {
+            ...it,
+            rate: String(stdPrice),
+            total: Math.round(qty * stdPrice * 100) / 100,
+          };
+        })
+      );
+    },
+    [getVariantStandardPrice]
+  );
+
+  const loadCustomerKhata = useCallback(async (customerId: string) => {
+    try {
+      setLoadingKhata(true);
+      const res = await api.khatas.byCustomer(customerId);
+      if (res.success && res.active_khata) {
+        setActiveKhata(res.active_khata);
+        setPaymentStatus('Khata');
+      } else {
+        setActiveKhata(null);
+        setPaymentStatus(prev => (prev === 'Khata' ? 'Full Paid' : prev));
+      }
+    } catch {
+      setActiveKhata(null);
+      setPaymentStatus(prev => (prev === 'Khata' ? 'Full Paid' : prev));
+    } finally {
+      setLoadingKhata(false);
+    }
+  }, []);
+
   const applyLinkedCustomer = useCallback((c: Customer) => {
     setSelectedCustomerId(c.id);
     setCustomerAccountNumber(c.account_number || '');
     setCustomerName(c.name);
     setCustomerPhone(c.phone || '');
     setCustomerAddress(c.address || '');
-    setCustomerTaluko(c.taluko || '');
-    setCustomerDistrict(c.district || '');
+    setCustomerVillage(c.village || '');
     setCustomerState(c.state || 'Gujarat');
-  }, []);
+    if (c.active_khata) {
+      setActiveKhata(c.active_khata);
+      setPaymentStatus('Khata');
+    } else {
+      setActiveKhata(null);
+      setPaymentStatus(prev => (prev === 'Khata' ? 'Full Paid' : prev));
+    }
+    loadCustomerKhata(c.id);
+  }, [loadCustomerKhata]);
+
+  // Automatically prefill Khata pre-decided rates whenever Pay from Khata is active
+  useEffect(() => {
+    if (paymentStatus !== 'Khata' || !activeKhata || !activeKhata.stock_items?.length) return;
+    setItems(prev => {
+      let changed = false;
+      const next = prev.map(it => {
+        const st = activeKhata.stock_items.find(s => s.variant_id === it.variantId);
+        if (!st) return it;
+        const rateStr = String(st.rate);
+        if (it.rate === rateStr) return it;
+        changed = true;
+        const qty = parseFloat(it.quantity) || 0;
+        return {
+          ...it,
+          rate: rateStr,
+          total: Math.round(qty * st.rate * 100) / 100,
+        };
+      });
+      return changed ? next : prev;
+    });
+  }, [paymentStatus, activeKhata, products]);
 
   // Load next bill number, customers, and active products
   const loadInitialData = useCallback(async () => {
@@ -165,7 +250,10 @@ export const CreateBill: React.FC<CreateBillProps> = ({ onNavigate, initialCusto
     const trimmed = val.trim().toLowerCase();
     if (!trimmed) {
       if (selectedCustomerId) {
+        revertKhataRatesIfNeeded(activeKhata);
         setSelectedCustomerId('');
+        setActiveKhata(null);
+        setPaymentStatus(prev => (prev === 'Khata' ? 'Full Paid' : prev));
       }
       return;
     }
@@ -178,7 +266,10 @@ export const CreateBill: React.FC<CreateBillProps> = ({ onNavigate, initialCusto
       applyLinkedCustomer(matched);
       setCustomerAccountNumber(val); // preserve user typing casing/whitespace while linking
     } else if (selectedCustomerId) {
+      revertKhataRatesIfNeeded(activeKhata);
       setSelectedCustomerId('');
+      setActiveKhata(null);
+      setPaymentStatus(prev => (prev === 'Khata' ? 'Full Paid' : prev));
     }
   };
 
@@ -190,14 +281,65 @@ export const CreateBill: React.FC<CreateBillProps> = ({ onNavigate, initialCusto
   };
 
   const handleClearCustomer = () => {
+    revertKhataRatesIfNeeded(activeKhata);
     setSelectedCustomerId('');
+    setActiveKhata(null);
+    setPaymentStatus(prev => (prev === 'Khata' ? 'Full Paid' : prev));
     setCustomerAccountNumber('');
     setCustomerName('');
     setCustomerPhone('');
     setCustomerAddress('');
-    setCustomerTaluko('');
-    setCustomerDistrict('');
+    setCustomerVillage('');
     setCustomerState('Gujarat');
+  };
+
+  // Pre-fill item rows with pre-decided Khata stocks & fixed rates
+  const handleLoadKhataStocks = () => {
+    if (!activeKhata || !activeKhata.stock_items || activeKhata.stock_items.length === 0) return;
+
+    const newRows: BillItemState[] = [];
+    for (const st of activeKhata.stock_items) {
+      const isOpenQty = st.allocated_quantity === null || st.allocated_quantity === undefined;
+      const prod = products.find(p => p.id === st.product_id || p.variants.some(v => v.id === st.variant_id));
+      const variant = prod?.variants.find(v => v.id === st.variant_id);
+      if (!prod || !variant) continue;
+
+      let suggestedQty: number;
+      if (isOpenQty) {
+        suggestedQty = variant.stock_quantity > 0 ? Math.min(1, variant.stock_quantity) : 1;
+      } else {
+        const remQty = Math.max(0, Math.round((st.allocated_quantity! - st.used_quantity) * 100) / 100);
+        if (remQty <= 0) continue;
+        suggestedQty = variant.stock_quantity > 0 ? Math.min(remQty, variant.stock_quantity) : remQty;
+      }
+
+      newRows.push({
+        productId: prod.id,
+        variantId: variant.id,
+        unit: variant.unit,
+        availableStock: variant.stock_quantity,
+        quantity: String(suggestedQty),
+        rate: String(st.rate),
+        total: Math.round(suggestedQty * st.rate * 100) / 100,
+      });
+    }
+
+    if (newRows.length === 0) {
+      showToast('All pre-decided Khata stock items are already fully utilized.', 'info');
+      return;
+    }
+
+    setPaymentStatus('Khata');
+    setItems(newRows);
+    showToast(`Loaded ${newRows.length} Khata stock item(s) with pre-decided rates.`, 'success');
+  };
+
+  const getRateForVariant = (variantId: string, standardPrice: number): number => {
+    if (paymentStatus === 'Khata' && activeKhata?.stock_items?.length) {
+      const match = activeKhata.stock_items.find(st => st.variant_id === variantId);
+      if (match) return match.rate;
+    }
+    return standardPrice;
   };
 
   // Add Item Row
@@ -207,6 +349,7 @@ export const CreateBill: React.FC<CreateBillProps> = ({ onNavigate, initialCusto
     const firstVar = firstProd.variants[0];
     if (!firstVar) return;
 
+    const rate = getRateForVariant(firstVar.id, firstVar.price);
     setItems(prev => [
       ...prev,
       {
@@ -215,8 +358,8 @@ export const CreateBill: React.FC<CreateBillProps> = ({ onNavigate, initialCusto
         unit: firstVar.unit,
         availableStock: firstVar.stock_quantity,
         quantity: '50',
-        rate: String(firstVar.price),
-        total: Math.round(50 * firstVar.price * 100) / 100,
+        rate: String(rate),
+        total: Math.round(50 * rate * 100) / 100,
       },
     ]);
   };
@@ -234,6 +377,7 @@ export const CreateBill: React.FC<CreateBillProps> = ({ onNavigate, initialCusto
     const prod = products.find(p => p.id === newProductId);
     if (!prod || !prod.variants.length) return;
     const firstVar = prod.variants[0];
+    const rate = getRateForVariant(firstVar.id, firstVar.price);
 
     setItems(prev => {
       const updated = [...prev];
@@ -244,8 +388,8 @@ export const CreateBill: React.FC<CreateBillProps> = ({ onNavigate, initialCusto
         variantId: firstVar.id,
         unit: firstVar.unit,
         availableStock: firstVar.stock_quantity,
-        rate: String(firstVar.price),
-        total: Math.round(qty * firstVar.price * 100) / 100,
+        rate: String(rate),
+        total: Math.round(qty * rate * 100) / 100,
       };
       return updated;
     });
@@ -257,6 +401,7 @@ export const CreateBill: React.FC<CreateBillProps> = ({ onNavigate, initialCusto
     if (!prod) return;
     const variant = prod.variants.find(v => v.id === newVariantId);
     if (!variant) return;
+    const rate = getRateForVariant(variant.id, variant.price);
 
     setItems(prev => {
       const updated = [...prev];
@@ -266,8 +411,8 @@ export const CreateBill: React.FC<CreateBillProps> = ({ onNavigate, initialCusto
         variantId: variant.id,
         unit: variant.unit,
         availableStock: variant.stock_quantity,
-        rate: String(variant.price),
-        total: Math.round(qty * variant.price * 100) / 100,
+        rate: String(rate),
+        total: Math.round(qty * rate * 100) / 100,
       };
       return updated;
     });
@@ -338,23 +483,14 @@ export const CreateBill: React.FC<CreateBillProps> = ({ onNavigate, initialCusto
   const parsedDiscount = Math.max(0, Math.round((parseFloat(discountAmount) || 0) * 100) / 100);
   const totalAmount = Math.max(0, Math.round((grossBeforeDiscount - parsedDiscount) * 100) / 100);
 
-  // Real-time Payment & Pending sync
-  let calculatedPaid = 0;
-  if (paymentStatus === 'Full Paid') {
-    calculatedPaid = totalAmount;
-  } else if (paymentStatus === 'Pending') {
-    calculatedPaid = 0;
-  } else {
-    calculatedPaid = Math.min(totalAmount, Math.max(0, parseFloat(paidAmount) || 0));
-  }
-  const pendingAmount = Math.max(0, Math.round((totalAmount - calculatedPaid) * 100) / 100);
-
-  // Sync paidAmount when switching to Partial Paid
-  useEffect(() => {
-    if (paymentStatus === 'Partial Paid' && (!paidAmount || parseFloat(paidAmount) === 0)) {
-      setPaidAmount(String(Math.round(totalAmount * 0.5)));
-    }
-  }, [paymentStatus, totalAmount]);
+  // Real-time Payment & Pending / Khata sync
+  const isKhataMode = paymentStatus === 'Khata' && !!activeKhata;
+  const calculatedPaid = paymentStatus === 'Full Paid' || isKhataMode ? totalAmount : 0;
+  const pendingAmount = paymentStatus === 'Pending' ? totalAmount : 0;
+  const khataBalanceBefore = activeKhata ? activeKhata.remaining_amount : 0;
+  const khataBalanceAfter = activeKhata
+    ? Math.round((khataBalanceBefore - totalAmount) * 100) / 100
+    : 0;
 
   // Validation before opening Review modal
   const handleProceedToReview = (e: React.FormEvent) => {
@@ -400,16 +536,9 @@ export const CreateBill: React.FC<CreateBillProps> = ({ onNavigate, initialCusto
       return;
     }
 
-    if (paymentStatus === 'Partial Paid') {
-      const numPaid = parseFloat(paidAmount) || 0;
-      if (numPaid <= 0) {
-        setValidationError('For Partial Paid bills, please specify a valid paid amount greater than 0.');
-        return;
-      }
-      if (numPaid > totalAmount) {
-        setValidationError(`Paid amount (₹${numPaid}) cannot exceed total bill amount (₹${totalAmount}).`);
-        return;
-      }
+    if (paymentStatus === 'Khata' && !activeKhata) {
+      setValidationError('Selected customer does not have an active Khata. Please create a Khata first or pick Full Paid / Pending.');
+      return;
     }
 
     setIsReviewOpen(true);
@@ -439,8 +568,7 @@ export const CreateBill: React.FC<CreateBillProps> = ({ onNavigate, initialCusto
         customer_name: customerName.trim(),
         customer_phone: customerPhone.trim(),
         customer_address: customerAddress.trim(),
-        customer_taluko: customerTaluko.trim(),
-        customer_district: customerDistrict.trim(),
+        customer_village: customerVillage.trim(),
         customer_state: customerState.trim(),
         save_as_new_customer: !selectedCustomerId && saveCustomer,
         items: items.map(it => {
@@ -460,7 +588,7 @@ export const CreateBill: React.FC<CreateBillProps> = ({ onNavigate, initialCusto
         discount_amount: parsedDiscount,
         payment_status: paymentStatus,
         paid_amount: calculatedPaid,
-        payment_mode: paymentMode,
+        payment_mode: isKhataMode ? 'Khata' : paymentMode,
         reminder_date: reminderDate || null,
         reminder_time: reminderDate && reminderTime ? reminderTime : null,
         reminder_note: reminderNote.trim() || undefined,
@@ -590,7 +718,7 @@ export const CreateBill: React.FC<CreateBillProps> = ({ onNavigate, initialCusto
                             )}
                             <span className="truncate">{c.name}</span>
                           </div>
-                          <div className="text-[10px] text-slate-400">{c.phone || 'No phone'} • {c.district || c.taluko || '-'}</div>
+                          <div className="text-[10px] text-slate-400">{c.phone || 'No phone'} • {c.village || '-'}</div>
                         </div>
                         {selectedCustomerId === c.id && <Check className="w-4 h-4 text-amber-400 shrink-0" />}
                       </button>
@@ -607,24 +735,54 @@ export const CreateBill: React.FC<CreateBillProps> = ({ onNavigate, initialCusto
           </div>
 
           {selectedCustomerId && (
-            <div className="p-2.5 bg-emerald-500/10 border border-emerald-500/25 rounded-xl flex items-center justify-between text-xs text-emerald-300 flex-wrap gap-2">
-              <span className="flex items-center gap-1.5">
-                <Check className="w-4 h-4 text-emerald-400 shrink-0" />
-                Automatically linked to Party Account Book:
-                {customerAccountNumber && (
-                  <strong className="px-1.5 py-0.5 rounded bg-emerald-500/20 font-mono text-emerald-200">
-                    A/C #{customerAccountNumber}
-                  </strong>
-                )}
-                <strong>{customerName}</strong>
-              </span>
-              <button
-                type="button"
-                onClick={handleClearCustomer}
-                className="text-[11px] underline hover:text-white"
-              >
-                Clear &amp; Enter New Party
-              </button>
+            <div className="space-y-2">
+              <div className="p-2.5 bg-emerald-500/10 border border-emerald-500/25 rounded-xl flex items-center justify-between text-xs text-emerald-300 flex-wrap gap-2">
+                <span className="flex items-center gap-1.5">
+                  <Check className="w-4 h-4 text-emerald-400 shrink-0" />
+                  Automatically linked to Party Account Book:
+                  {customerAccountNumber && (
+                    <strong className="px-1.5 py-0.5 rounded bg-emerald-500/20 font-mono text-emerald-200">
+                      A/C #{customerAccountNumber}
+                    </strong>
+                  )}
+                  <strong>{customerName}</strong>
+                </span>
+                <div className="flex items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('customer-khata', selectedCustomerId)}
+                    className="text-[11px] font-semibold text-amber-300 hover:text-amber-200 underline"
+                  >
+                    {activeKhata ? `View Khata (${activeKhata.khata_number})` : 'Open Customer Khata'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleClearCustomer}
+                    className="text-[11px] underline hover:text-white"
+                  >
+                    Clear &amp; Enter New Party
+                  </button>
+                </div>
+              </div>
+
+              {activeKhata && (
+                <div className="p-3 bg-indigo-500/10 border border-indigo-500/30 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                  <div className="flex items-center gap-2 text-indigo-200 flex-wrap">
+                    <BookOpenCheck className="w-4 h-4 text-indigo-400 shrink-0" />
+                    <span>
+                      Active Khata: <strong className="font-mono text-white">{activeKhata.khata_number}</strong> ({activeKhata.title})
+                    </span>
+                    <span className="text-slate-400">• Started {activeKhata.start_date}</span>
+                  </div>
+                  <div className="flex items-center gap-3 font-bold">
+                    <span className="text-slate-400 font-normal">Current Balance:</span>
+                    <span className={activeKhata.remaining_amount >= 0 ? 'text-emerald-400' : 'text-rose-400'}>
+                      {activeKhata.remaining_amount < 0 ? '-' : ''}₹
+                      {Math.abs(activeKhata.remaining_amount).toLocaleString('en-IN')}
+                    </span>
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
@@ -658,7 +816,12 @@ export const CreateBill: React.FC<CreateBillProps> = ({ onNavigate, initialCusto
                 value={customerName}
                 onChange={(e) => {
                   setCustomerName(e.target.value);
-                  if (selectedCustomerId) setSelectedCustomerId('');
+                  if (selectedCustomerId) {
+                    revertKhataRatesIfNeeded(activeKhata);
+                    setSelectedCustomerId('');
+                    setActiveKhata(null);
+                    setPaymentStatus(prev => (prev === 'Khata' ? 'Full Paid' : prev));
+                  }
                 }}
                 placeholder="e.g. Ramesh Patel (Patel Developers)"
                 className="w-full px-3.5 py-2.5 bg-slate-950/80 border border-slate-700/80 rounded-xl text-sm text-white placeholder-slate-500 focus:outline-hidden focus:border-amber-500"
@@ -700,26 +863,26 @@ export const CreateBill: React.FC<CreateBillProps> = ({ onNavigate, initialCusto
 
             <div>
               <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
-                Taluko / Tehsil
+                Village
               </label>
               <input
                 type="text"
-                value={customerTaluko}
-                onChange={(e) => setCustomerTaluko(e.target.value)}
-                placeholder="Daskroi"
+                value={customerVillage}
+                onChange={(e) => setCustomerVillage(e.target.value)}
+                placeholder="e.g. Daskroi"
                 className="w-full px-3.5 py-2 bg-slate-950/80 border border-slate-700/80 rounded-xl text-sm text-white placeholder-slate-500 focus:outline-hidden focus:border-amber-500"
               />
             </div>
 
             <div>
               <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
-                District
+                State
               </label>
               <input
                 type="text"
-                value={customerDistrict}
-                onChange={(e) => setCustomerDistrict(e.target.value)}
-                placeholder="Ahmedabad"
+                value={customerState}
+                onChange={(e) => setCustomerState(e.target.value)}
+                placeholder="Gujarat"
                 className="w-full px-3.5 py-2 bg-slate-950/80 border border-slate-700/80 rounded-xl text-sm text-white placeholder-slate-500 focus:outline-hidden focus:border-amber-500"
               />
             </div>
@@ -740,22 +903,62 @@ export const CreateBill: React.FC<CreateBillProps> = ({ onNavigate, initialCusto
 
         {/* 2. Product Items Section */}
         <div className="p-5 bg-slate-900 border border-slate-800 rounded-2xl shadow-lg space-y-4">
-          <div className="flex items-center justify-between pb-3 border-b border-slate-800">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-800">
             <div className="flex items-center gap-2">
               <Layers className="w-4 h-4 text-amber-400" />
               <h3 className="text-sm font-bold text-white uppercase tracking-wider">
                 2. Material Items ({items.length})
               </h3>
             </div>
-            <button
-              type="button"
-              onClick={handleAddItemRow}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-600/20 hover:bg-amber-600/30 text-amber-300 border border-amber-500/30 text-xs font-semibold transition-colors"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>Add Another Item</span>
-            </button>
+            <div className="flex items-center gap-2 flex-wrap">
+              {activeKhata && activeKhata.stock_items && activeKhata.stock_items.length > 0 && (
+                <button
+                  type="button"
+                  onClick={handleLoadKhataStocks}
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-600/20 hover:bg-indigo-600/30 text-indigo-300 border border-indigo-500/30 text-xs font-semibold transition-colors"
+                >
+                  <Package className="w-3.5 h-3.5" />
+                  <span>Load Khata Stocks</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={handleAddItemRow}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-600/20 hover:bg-amber-600/30 text-amber-300 border border-amber-500/30 text-xs font-semibold transition-colors"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Add Another Item</span>
+              </button>
+            </div>
           </div>
+
+          {activeKhata && activeKhata.stock_items && activeKhata.stock_items.length > 0 && (
+            <div className="p-3 bg-slate-950/70 border border-indigo-500/25 rounded-xl space-y-1.5">
+              <div className="text-[11px] font-bold text-indigo-300 uppercase tracking-wider flex items-center gap-1.5">
+                <BookOpenCheck className="w-3.5 h-3.5" />
+                <span>Pre-decided Stocks in Khata {activeKhata.khata_number}</span>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {activeKhata.stock_items.map(st => {
+                  const isOpenQty = st.allocated_quantity === null || st.allocated_quantity === undefined;
+                  const rem = isOpenQty
+                    ? null
+                    : Math.round((st.allocated_quantity! - st.used_quantity) * 100) / 100;
+                  return (
+                    <span
+                      key={st.id}
+                      className="px-2 py-1 rounded-lg bg-slate-900 border border-slate-800 text-[11px] text-slate-300"
+                    >
+                      <strong className="text-white">{st.variant_name}</strong>:{' '}
+                      {isOpenQty
+                        ? `Open Qty (Fixed Rate ₹${st.rate}/${st.unit})`
+                        : `${rem}/${st.allocated_quantity} ${st.unit} rem (₹${st.rate})`}
+                    </span>
+                  );
+                })}
+              </div>
+            </div>
+          )}
 
           <div className="space-y-3">
             {items.map((item, idx) => {
@@ -763,6 +966,17 @@ export const CreateBill: React.FC<CreateBillProps> = ({ onNavigate, initialCusto
               const availableVariants = currentProd?.variants || [];
               const numQty = parseFloat(item.quantity) || 0;
               const isOverStock = numQty > item.availableStock;
+              const khataStockMatch = activeKhata?.stock_items?.find(st => st.variant_id === item.variantId);
+              const isOpenKhataQty =
+                khataStockMatch &&
+                (khataStockMatch.allocated_quantity === null || khataStockMatch.allocated_quantity === undefined);
+              const khataRemBefore =
+                khataStockMatch && !isOpenKhataQty
+                  ? Math.round((khataStockMatch.allocated_quantity! - khataStockMatch.used_quantity) * 100) / 100
+                  : null;
+              const khataRemAfter = khataRemBefore !== null
+                ? Math.round((khataRemBefore - numQty) * 100) / 100
+                : null;
 
               return (
                 <div
@@ -879,6 +1093,26 @@ export const CreateBill: React.FC<CreateBillProps> = ({ onNavigate, initialCusto
                       <span>
                         Quantity exceeds available stock ({item.availableStock} {item.unit}). Please reduce quantity or restock first.
                       </span>
+                    </div>
+                  )}
+
+                  {khataStockMatch && (isOpenKhataQty || (khataRemBefore !== null && khataRemAfter !== null)) && (
+                    <div className="mt-2 text-[11px] text-indigo-300 flex items-center gap-2 flex-wrap">
+                      <BookOpenCheck className="w-3.5 h-3.5 shrink-0 text-indigo-400" />
+                      {isOpenKhataQty ? (
+                        <span>
+                          Khata Fixed Rate: <strong className="text-emerald-300">₹{khataStockMatch.rate.toLocaleString('en-IN')} / {item.unit}</strong>{' '}
+                          (Open Quantity{isKhataMode ? ' — Prefilled' : ''})
+                        </span>
+                      ) : (
+                        <span>
+                          Khata Stock Quota: <strong>{khataRemBefore} {item.unit}</strong> rem before bill &rarr;{' '}
+                          <strong className={khataRemAfter! >= 0 ? 'text-emerald-400' : 'text-amber-300'}>
+                            {khataRemAfter} {item.unit}
+                          </strong>{' '}
+                          after bill (Fixed Rate: ₹{khataStockMatch.rate.toLocaleString('en-IN')})
+                        </span>
+                      )}
                     </div>
                   )}
                 </div>
@@ -1046,45 +1280,48 @@ export const CreateBill: React.FC<CreateBillProps> = ({ onNavigate, initialCusto
             </h3>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
-                Payment Status <span className="text-rose-400">*</span>
+                Payment Source / Status <span className="text-rose-400">*</span>
               </label>
               <select
                 value={paymentStatus}
-                onChange={(e) => setPaymentStatus(e.target.value as any)}
+                onChange={(e) => {
+                  const nextStatus = e.target.value as 'Khata' | 'Full Paid' | 'Pending';
+                  if (paymentStatus === 'Khata' && nextStatus !== 'Khata') {
+                    revertKhataRatesIfNeeded(activeKhata);
+                  }
+                  setPaymentStatus(nextStatus);
+                }}
                 className="w-full px-3.5 py-2.5 bg-slate-950/80 border border-slate-700/80 rounded-xl text-sm font-semibold text-white focus:outline-hidden focus:border-amber-500"
               >
-                <option value="Partial Paid">Partial Paid (Deposit / Advance)</option>
+                {activeKhata && (
+                  <option value="Khata">
+                    Pay from Khata / Add in Khata ({activeKhata.khata_number})
+                  </option>
+                )}
                 <option value="Full Paid">Full Paid (100% Cleared)</option>
-                <option value="Pending">Pending (Full Credit / 0 Advance)</option>
+                <option value="Pending">Pending (Full Credit)</option>
               </select>
+              {loadingKhata && (
+                <p className="text-[11px] text-slate-400 mt-1">Checking customer Khata status...</p>
+              )}
+              {!loadingKhata && selectedCustomerId && !activeKhata && (
+                <p className="text-[11px] text-slate-400 mt-1">
+                  No active Khata for this party.{' '}
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('customer-khata', selectedCustomerId)}
+                    className="text-amber-400 hover:text-amber-300 underline font-semibold"
+                  >
+                    Create Khata
+                  </button>
+                </p>
+              )}
             </div>
 
-            {paymentStatus === 'Partial Paid' && (
-              <div>
-                <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
-                  Paid Amount (₹) <span className="text-rose-400">*</span>
-                </label>
-                <div className="relative">
-                  <span className="absolute inset-y-0 left-0 pl-3 flex items-center text-sm text-slate-400">₹</span>
-                  <input
-                    type="number"
-                    step="any"
-                    min="1"
-                    max={totalAmount}
-                    value={paidAmount}
-                    onChange={(e) => setPaidAmount(e.target.value)}
-                    placeholder="Enter advance amount"
-                    className="w-full pl-8 pr-3.5 py-2.5 bg-slate-950/80 border border-slate-700/80 rounded-xl text-sm font-bold text-emerald-400 focus:outline-hidden focus:border-amber-500"
-                    required
-                  />
-                </div>
-              </div>
-            )}
-
-            {paymentStatus !== 'Pending' && (
+            {paymentStatus === 'Full Paid' && (
               <div>
                 <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
                   Payment Mode
@@ -1101,7 +1338,62 @@ export const CreateBill: React.FC<CreateBillProps> = ({ onNavigate, initialCusto
                 </select>
               </div>
             )}
+
+            {isKhataMode && activeKhata && (
+              <div className="p-3.5 bg-indigo-950/30 border border-indigo-500/30 rounded-xl flex flex-col justify-center">
+                <div className="text-[11px] font-bold text-indigo-300 uppercase tracking-wider flex items-center gap-1.5">
+                  <BookOpenCheck className="w-3.5 h-3.5" />
+                  <span>Settling via {activeKhata.khata_number}</span>
+                </div>
+                <p className="text-xs text-slate-300 mt-1">
+                  Bill amount of <strong>₹{totalAmount.toLocaleString('en-IN')}</strong> will be deducted from this customer&apos;s Khata balance.
+                </p>
+              </div>
+            )}
           </div>
+
+          {/* Live Khata Current vs Remaining After Bill Status */}
+          {isKhataMode && activeKhata && (
+            <div className="p-4 bg-slate-950/90 border border-indigo-500/30 rounded-xl grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div>
+                <span className="text-[10px] text-slate-400 uppercase font-semibold block">
+                  Current Khata Balance ({activeKhata.khata_number})
+                </span>
+                <span className={`text-lg font-black ${khataBalanceBefore >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
+                  {khataBalanceBefore < 0 ? '-' : ''}₹{Math.abs(khataBalanceBefore).toLocaleString('en-IN')}
+                </span>
+                <span className="block text-[10px] text-slate-500">
+                  Total Advance: ₹{activeKhata.total_advance.toLocaleString('en-IN')} • Used: ₹{activeKhata.used_amount.toLocaleString('en-IN')}
+                </span>
+              </div>
+
+              <div>
+                <span className="text-[10px] text-amber-400 uppercase font-semibold block">
+                  Deducted for This Bill
+                </span>
+                <span className="text-lg font-black text-amber-300">
+                  -₹{totalAmount.toLocaleString('en-IN')}
+                </span>
+                <span className="block text-[10px] text-slate-500">
+                  Recorded directly in Khata Hisab
+                </span>
+              </div>
+
+              <div>
+                <span className="text-[10px] text-slate-400 uppercase font-semibold block">
+                  Remaining Khata Balance After Bill
+                </span>
+                <span className={`text-lg font-black ${khataBalanceAfter >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
+                  {khataBalanceAfter < 0 ? '-' : ''}₹{Math.abs(khataBalanceAfter).toLocaleString('en-IN')}
+                </span>
+                <span className="block text-[10px] text-slate-400">
+                  {khataBalanceAfter >= 0
+                    ? 'Credit remaining in Khata'
+                    : `Overdrawn by ₹${Math.abs(khataBalanceAfter).toLocaleString('en-IN')} (due in Khata)`}
+                </span>
+              </div>
+            </div>
+          )}
 
           {/* Manual Date & Time Reminder Picker (No preset intervals) */}
           <div className="p-4 bg-slate-950/60 border border-slate-800 rounded-xl space-y-3">
@@ -1170,14 +1462,31 @@ export const CreateBill: React.FC<CreateBillProps> = ({ onNavigate, initialCusto
               <span className="text-[10px] text-slate-400 uppercase font-semibold block">Total Net Bill Amount</span>
               <span className="text-base font-bold text-white">₹{totalAmount.toLocaleString('en-IN')}</span>
             </div>
-            <div>
-              <span className="text-[10px] text-emerald-400 uppercase font-semibold block">Amount Paid Today</span>
-              <span className="text-base font-bold text-emerald-300">₹{calculatedPaid.toLocaleString('en-IN')}</span>
-            </div>
-            <div>
-              <span className="text-[10px] text-amber-400 uppercase font-semibold block">Remaining Pending</span>
-              <span className="text-base font-bold text-amber-300">₹{pendingAmount.toLocaleString('en-IN')}</span>
-            </div>
+            {isKhataMode ? (
+              <>
+                <div>
+                  <span className="text-[10px] text-indigo-400 uppercase font-semibold block">Paid From Khata</span>
+                  <span className="text-base font-bold text-indigo-300">₹{totalAmount.toLocaleString('en-IN')}</span>
+                </div>
+                <div>
+                  <span className="text-[10px] text-slate-400 uppercase font-semibold block">Khata Balance After Bill</span>
+                  <span className={`text-base font-bold ${khataBalanceAfter >= 0 ? 'text-emerald-300' : 'text-rose-400'}`}>
+                    {khataBalanceAfter < 0 ? '-' : ''}₹{Math.abs(khataBalanceAfter).toLocaleString('en-IN')}
+                  </span>
+                </div>
+              </>
+            ) : (
+              <>
+                <div>
+                  <span className="text-[10px] text-emerald-400 uppercase font-semibold block">Amount Paid Today</span>
+                  <span className="text-base font-bold text-emerald-300">₹{calculatedPaid.toLocaleString('en-IN')}</span>
+                </div>
+                <div>
+                  <span className="text-[10px] text-amber-400 uppercase font-semibold block">Remaining Pending</span>
+                  <span className="text-base font-bold text-amber-300">₹{pendingAmount.toLocaleString('en-IN')}</span>
+                </div>
+              </>
+            )}
           </div>
 
           <div>
@@ -1228,8 +1537,7 @@ export const CreateBill: React.FC<CreateBillProps> = ({ onNavigate, initialCusto
             customer_name: customerName,
             customer_phone: customerPhone,
             customer_address: customerAddress,
-            customer_taluko: customerTaluko,
-            customer_district: customerDistrict,
+            customer_village: customerVillage,
             customer_state: customerState,
             items: items.map(it => {
               const prod = products.find(p => p.id === it.productId);
@@ -1253,7 +1561,10 @@ export const CreateBill: React.FC<CreateBillProps> = ({ onNavigate, initialCusto
             payment_status: paymentStatus,
             paid_amount: calculatedPaid,
             pending_amount: pendingAmount,
-            payment_mode: paymentMode,
+            payment_mode: isKhataMode ? 'Khata' : paymentMode,
+            khata_number: isKhataMode && activeKhata ? activeKhata.khata_number : undefined,
+            khata_balance_before: isKhataMode ? khataBalanceBefore : undefined,
+            khata_balance_after: isKhataMode ? khataBalanceAfter : undefined,
             reminder_type: reminderDate ? 'Custom' : 'No Reminder',
             reminder_date: reminderDate || null,
             reminder_time: reminderDate && reminderTime ? reminderTime : null,

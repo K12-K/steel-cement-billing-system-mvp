@@ -6,17 +6,17 @@ export const customersRouter = Router();
 
 // Get all non-deleted customers
 customersRouter.get('/', (req: AuthRequest, res: Response) => {
-  const { search, district, state } = req.query;
+  const { search, village, state } = req.query;
   const db = getDatabase();
 
   let customers = db.customers.filter(c => !c.deleted_at);
 
-  if (district && typeof district === 'string' && district !== 'All') {
-    customers = customers.filter(c => c.district.toLowerCase() === district.toLowerCase());
+  if (village && typeof village === 'string' && village !== 'All') {
+    customers = customers.filter(c => (c.village || '').toLowerCase() === village.toLowerCase());
   }
 
   if (state && typeof state === 'string' && state !== 'All') {
-    customers = customers.filter(c => c.state.toLowerCase() === state.toLowerCase());
+    customers = customers.filter(c => (c.state || '').toLowerCase() === state.toLowerCase());
   }
 
   if (search && typeof search === 'string') {
@@ -25,9 +25,8 @@ customersRouter.get('/', (req: AuthRequest, res: Response) => {
       c.name.toLowerCase().includes(term) ||
       (c.account_number && c.account_number.toLowerCase().includes(term)) ||
       (c.phone && c.phone.toLowerCase().includes(term)) ||
-      c.address.toLowerCase().includes(term) ||
-      c.taluko.toLowerCase().includes(term) ||
-      c.district.toLowerCase().includes(term)
+      (c.address && c.address.toLowerCase().includes(term)) ||
+      (c.village && c.village.toLowerCase().includes(term))
     );
   }
 
@@ -39,6 +38,9 @@ customersRouter.get('/', (req: AuthRequest, res: Response) => {
     const totalPending = custBills.reduce((sum, b) => sum + b.pending_amount, 0);
     const pendingBillsCount = custBills.filter(b => b.payment_status !== 'Full Paid').length;
 
+    const activeKhata = (db.khatas || []).find(k => k.customer_id === cust.id && k.status === 'active') || null;
+    const pastKhatasCount = (db.khatas || []).filter(k => k.customer_id === cust.id && k.status === 'closed').length;
+
     return {
       ...cust,
       total_bills: custBills.length,
@@ -46,6 +48,8 @@ customersRouter.get('/', (req: AuthRequest, res: Response) => {
       total_paid: Math.round(totalPaid * 100) / 100,
       total_pending: Math.round(totalPending * 100) / 100,
       pending_bills_count: pendingBillsCount,
+      active_khata: activeKhata,
+      past_khatas_count: pastKhatasCount,
     };
   });
 
@@ -100,12 +104,17 @@ customersRouter.get('/:id', (req: AuthRequest, res: Response) => {
   const totalPaid = bills.reduce((sum, b) => sum + b.paid_amount, 0);
   const totalPending = bills.reduce((sum, b) => sum + b.pending_amount, 0);
 
+  const activeKhata = (db.khatas || []).find(k => k.customer_id === id && k.status === 'active') || null;
+  const pastKhatasCount = (db.khatas || []).filter(k => k.customer_id === id && k.status === 'closed').length;
+
   return res.json({
     success: true,
     customer: {
       ...customer,
       bills,
       payments,
+      active_khata: activeKhata,
+      past_khatas_count: pastKhatasCount,
       total_bills: bills.length,
       total_billed: Math.round(totalBilled * 100) / 100,
       total_paid: Math.round(totalPaid * 100) / 100,
@@ -116,7 +125,7 @@ customersRouter.get('/:id', (req: AuthRequest, res: Response) => {
 
 // Create customer
 customersRouter.post('/', (req: AuthRequest, res: Response) => {
-  const { account_number, name, phone, address, taluko, district, state, gst_number } = req.body;
+  const { account_number, name, phone, address, village, state, gst_number } = req.body;
 
   if (!name || (!phone && !account_number)) {
     return res.status(400).json({
@@ -149,8 +158,7 @@ customersRouter.post('/', (req: AuthRequest, res: Response) => {
     name: name.trim(),
     phone: phone ? phone.trim() : '',
     address: address ? address.trim() : '',
-    taluko: taluko ? taluko.trim() : '',
-    district: district ? district.trim() : '',
+    village: village ? village.trim() : '',
     state: state ? state.trim() : '',
     gst_number: gst_number ? gst_number.trim() : undefined,
     created_at: now,
@@ -171,7 +179,7 @@ customersRouter.post('/', (req: AuthRequest, res: Response) => {
 // Update customer
 customersRouter.put('/:id', (req: AuthRequest, res: Response) => {
   const { id } = req.params;
-  const { account_number, name, phone, address, taluko, district, state, gst_number } = req.body;
+  const { account_number, name, phone, address, village, state, gst_number } = req.body;
 
   const db = getDatabase();
   const customer = db.customers.find(c => c.id === id && !c.deleted_at);
@@ -204,8 +212,7 @@ customersRouter.put('/:id', (req: AuthRequest, res: Response) => {
   if (name) customer.name = name.trim();
   if (phone !== undefined) customer.phone = phone.trim();
   if (address !== undefined) customer.address = address.trim();
-  if (taluko !== undefined) customer.taluko = taluko.trim();
-  if (district !== undefined) customer.district = district.trim();
+  if (village !== undefined) customer.village = village.trim();
   if (state !== undefined) customer.state = state.trim();
   if (gst_number !== undefined) customer.gst_number = gst_number.trim();
   customer.updated_at = new Date().toISOString();
@@ -216,6 +223,7 @@ customersRouter.put('/:id', (req: AuthRequest, res: Response) => {
       b.customer_name = customer.name;
       b.customer_phone = customer.phone;
       b.customer_account_number = customer.account_number;
+      b.customer_village = customer.village;
     }
   }
 

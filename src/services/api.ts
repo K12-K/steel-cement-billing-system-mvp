@@ -11,7 +11,8 @@ import {
   RozmelEntry,
   RozmelSummary,
   RozmelDailyBreakdown,
-  DueReminder
+  DueReminder,
+  Khata
 } from '../types';
 
 const TOKEN_KEY = 'steel_cement_auth_token';
@@ -146,10 +147,10 @@ export const api = {
 
   // Customers
   customers: {
-    list: (params?: { search?: string; district?: string; state?: string }) => {
+    list: (params?: { search?: string; village?: string; state?: string }) => {
       const q = new URLSearchParams();
       if (params?.search) q.set('search', params?.search);
-      if (params?.district) q.set('district', params?.district);
+      if (params?.village) q.set('village', params?.village);
       if (params?.state) q.set('state', params?.state);
       return request<{ success: boolean; customers: Customer[] }>(`/api/customers?${q.toString()}`);
     },
@@ -350,6 +351,90 @@ export const api = {
     delete: (id: string) =>
       request<{ success: boolean; message: string }>(`/api/rozmel/${id}`, {
         method: 'DELETE',
+      }),
+  },
+
+  // Customer Khatas
+  khatas: {
+    list: (params?: { customer_id?: string; status?: 'active' | 'closed' }) => {
+      const q = new URLSearchParams();
+      if (params?.customer_id) q.set('customer_id', params.customer_id);
+      if (params?.status) q.set('status', params.status);
+      return request<{ success: boolean; khatas: Khata[] }>(`/api/khatas?${q.toString()}`);
+    },
+
+    byCustomer: (customerId: string) =>
+      request<{
+        success: boolean;
+        customer: Customer;
+        active_khata: Khata | null;
+        past_khatas: Khata[];
+      }>(`/api/khatas/customer/${customerId}`),
+
+    get: (id: string) =>
+      request<{ success: boolean; khata: Khata }>(`/api/khatas/${id}`),
+
+    create: (payload: {
+      customer_id: string;
+      title?: string;
+      start_date?: string;
+      initial_advance: number;
+      payment_mode?: string;
+      stock_items: { variant_id: string; allocated_quantity?: number | null; rate: number }[];
+      notes?: string;
+    }) =>
+      request<{ success: boolean; message: string; khata: Khata }>('/api/khatas', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      }),
+
+    update: (
+      id: string,
+      payload: {
+        title?: string;
+        start_date?: string;
+        notes?: string;
+        stock_items?: { variant_id: string; allocated_quantity?: number | null; rate: number }[];
+      }
+    ) =>
+      request<{ success: boolean; message: string; khata: Khata }>(`/api/khatas/${id}`, {
+        method: 'PUT',
+        body: JSON.stringify(payload),
+      }),
+
+    addAdvance: (
+      id: string,
+      payload: { amount: number; date?: string; payment_mode?: string; notes?: string }
+    ) =>
+      request<{ success: boolean; message: string; khata: Khata }>(`/api/khatas/${id}/advance`, {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      }),
+
+    close: (
+      id: string,
+      payload: {
+        action: 'close_only' | 'close_and_restart';
+        close_action: 'written_off' | 'settled_zero' | 'carried_forward';
+        close_date?: string;
+        close_notes?: string;
+        new_start_date?: string;
+        new_title?: string;
+        new_advance?: number;
+        new_payment_mode?: string;
+        carry_forward_stocks?: boolean;
+        new_stock_items?: { variant_id: string; allocated_quantity?: number | null; rate: number }[];
+        new_notes?: string;
+      }
+    ) =>
+      request<{
+        success: boolean;
+        message: string;
+        closed_khata: Khata;
+        new_khata: Khata | null;
+      }>(`/api/khatas/${id}/close`, {
+        method: 'POST',
+        body: JSON.stringify(payload),
       }),
   },
 };

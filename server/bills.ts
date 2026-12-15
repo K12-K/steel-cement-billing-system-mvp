@@ -105,7 +105,7 @@ billsRouter.get('/', (req: AuthRequest, res: Response) => {
       (b.customer_account_number && b.customer_account_number.toLowerCase().includes(term)) ||
       b.customer_name.toLowerCase().includes(term) ||
       (b.customer_phone && b.customer_phone.toLowerCase().includes(term)) ||
-      b.customer_district.toLowerCase().includes(term)
+      (b.customer_village && b.customer_village.toLowerCase().includes(term))
     );
   }
 
@@ -184,8 +184,7 @@ billsRouter.post('/', (req: AuthRequest, res: Response) => {
     customer_name,
     customer_phone,
     customer_address,
-    customer_taluko,
-    customer_district,
+    customer_village,
     customer_state,
     save_as_new_customer,
     bill_number,
@@ -261,8 +260,7 @@ billsRouter.post('/', (req: AuthRequest, res: Response) => {
         name: resolvedName,
         phone: resolvedPhone,
         address: customer_address ? customer_address.trim() : '',
-        taluko: customer_taluko ? customer_taluko.trim() : '',
-        district: customer_district ? customer_district.trim() : '',
+        village: customer_village ? customer_village.trim() : '',
         state: customer_state ? customer_state.trim() : '',
         created_at: now,
         updated_at: now,
@@ -354,24 +352,47 @@ billsRouter.post('/', (req: AuthRequest, res: Response) => {
 
   const totalAmount = Math.max(0, Math.round((grossBeforeDiscount - finalDiscount) * 100) / 100);
 
-  // Validate Payment logic
+  // Validate Payment logic (supports Direct: Pending / Full Paid / Partial Paid, and Khata)
   let finalPaid = 0;
-  let finalStatus: 'Pending' | 'Partial Paid' | 'Full Paid' = payment_status || 'Pending';
+  let finalStatus: 'Pending' | 'Partial Paid' | 'Full Paid' = 'Pending';
+  let paymentSource: 'direct' | 'khata' = 'direct';
+  let activeKhata = null as ReturnType<typeof getDatabase>['khatas'][number] | null;
+  let khataBalanceBefore: number | undefined;
+  let khataBalanceAfter: number | undefined;
 
-  if (finalStatus === 'Pending') {
-    finalPaid = 0;
-  } else if (finalStatus === 'Full Paid') {
+  if (payment_status === 'Khata') {
+    activeKhata = (db.khatas || []).find(k => k.customer_id === actualCustomerId && k.status === 'active') || null;
+    if (!activeKhata) {
+      return res.status(400).json({
+        success: false,
+        message: 'No active Khata found for this customer. Please create a Khata under the customer first.',
+      });
+    }
+    paymentSource = 'khata';
+    finalStatus = 'Full Paid';
     finalPaid = totalAmount;
-  } else if (finalStatus === 'Partial Paid') {
-    finalPaid = Math.round((parseFloat(paid_amount) || 0) * 100) / 100;
-    if (finalPaid <= 0) {
-      return res.status(400).json({ success: false, message: 'For Partial Paid bills, please specify a valid paid amount greater than 0.' });
-    }
-    if (finalPaid > totalAmount) {
-      return res.status(400).json({ success: false, message: `Paid amount (₹${finalPaid}) cannot exceed total bill amount (₹${totalAmount}).` });
-    }
-    if (finalPaid === totalAmount) {
-      finalStatus = 'Full Paid';
+    khataBalanceBefore = Math.round(activeKhata.remaining_amount * 100) / 100;
+    khataBalanceAfter = Math.round((khataBalanceBefore - totalAmount) * 100) / 100;
+  } else {
+    finalStatus = (payment_status === 'Full Paid' || payment_status === 'Partial Paid' || payment_status === 'Pending')
+      ? payment_status
+      : 'Pending';
+
+    if (finalStatus === 'Pending') {
+      finalPaid = 0;
+    } else if (finalStatus === 'Full Paid') {
+      finalPaid = totalAmount;
+    } else if (finalStatus === 'Partial Paid') {
+      finalPaid = Math.round((parseFloat(paid_amount) || 0) * 100) / 100;
+      if (finalPaid <= 0) {
+        return res.status(400).json({ success: false, message: 'For Partial Paid bills, please specify a valid paid amount greater than 0.' });
+      }
+      if (finalPaid > totalAmount) {
+        return res.status(400).json({ success: false, message: `Paid amount (₹${finalPaid}) cannot exceed total bill amount (₹${totalAmount}).` });
+      }
+      if (finalPaid === totalAmount) {
+        finalStatus = 'Full Paid';
+      }
     }
   }
 
@@ -410,8 +431,7 @@ billsRouter.post('/', (req: AuthRequest, res: Response) => {
   }
 
   const finalAddress = linkedCustomer && !customer_address ? linkedCustomer.address : (customer_address ? customer_address.trim() : '');
-  const finalTaluko = linkedCustomer && !customer_taluko ? linkedCustomer.taluko : (customer_taluko ? customer_taluko.trim() : '');
-  const finalDistrict = linkedCustomer && !customer_district ? linkedCustomer.district : (customer_district ? customer_district.trim() : '');
+  const finalVillage = linkedCustomer && !customer_village ? linkedCustomer.village : (customer_village ? customer_village.trim() : '');
   const finalState = linkedCustomer && !customer_state ? linkedCustomer.state : (customer_state ? customer_state.trim() : '');
 
   const newBill: Bill = {
@@ -422,8 +442,7 @@ billsRouter.post('/', (req: AuthRequest, res: Response) => {
     customer_name: resolvedName,
     customer_phone: resolvedPhone,
     customer_address: finalAddress,
-    customer_taluko: finalTaluko,
-    customer_district: finalDistrict,
+    customer_village: finalVillage,
     customer_state: finalState,
     bill_date: billDateClean,
     subtotal,
@@ -440,6 +459,11 @@ billsRouter.post('/', (req: AuthRequest, res: Response) => {
     reminder_note: reminder_note ? String(reminder_note).trim() : undefined,
     notes: notes ? notes.trim() : '',
     status: 'confirmed',
+    payment_source: paymentSource,
+    khata_id: activeKhata ? activeKhata.id : null,
+    khata_number: activeKhata ? activeKhata.khata_number : undefined,
+    khata_balance_before: khataBalanceBefore,
+    khata_balance_after: khataBalanceAfter,
     created_by: req.user?.email || 'admin',
     created_at: now,
     updated_at: now,
@@ -448,6 +472,36 @@ billsRouter.post('/', (req: AuthRequest, res: Response) => {
 
   db.bills.unshift(newBill);
   db.bill_items.push(...processedItems);
+
+  // If paid via Khata, update Khata balances, stock usage & Khata transaction log
+  if (activeKhata && paymentSource === 'khata') {
+    activeKhata.used_amount = Math.round((activeKhata.used_amount + totalAmount) * 100) / 100;
+    activeKhata.remaining_amount = Math.round((activeKhata.total_advance - activeKhata.used_amount) * 100) / 100;
+    activeKhata.updated_at = now;
+
+    for (const item of processedItems) {
+      const kStock = (activeKhata.stock_items || []).find(s => s.variant_id === item.variant_id);
+      if (kStock) {
+        kStock.used_quantity = Math.round((kStock.used_quantity + item.quantity) * 100) / 100;
+      }
+    }
+
+    db.khata_transactions.unshift({
+      id: `khtx_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+      khata_id: activeKhata.id,
+      customer_id: actualCustomerId,
+      date: billDateClean,
+      type: 'bill_usage',
+      amount: -totalAmount,
+      balance_after: activeKhata.remaining_amount,
+      bill_id: billId,
+      bill_number: actualBillNumber,
+      payment_mode: 'Khata',
+      notes: `Bill #${actualBillNumber} billed via Khata ${activeKhata.khata_number}`,
+      created_by: req.user?.email || 'admin',
+      created_at: now,
+    });
+  }
 
   // If payment was made on creation, record in Payment Audit log
   if (finalPaid > 0) {
@@ -463,8 +517,11 @@ billsRouter.post('/', (req: AuthRequest, res: Response) => {
       new_paid_amount: finalPaid,
       remaining_amount: finalPending,
       payment_status: finalStatus,
-      payment_mode: payment_mode || 'Cash',
-      notes: 'Initial payment recorded during bill confirmation',
+      payment_mode: paymentSource === 'khata' ? 'Khata' : (payment_mode || 'Cash'),
+      notes:
+        paymentSource === 'khata' && activeKhata
+          ? `Settled via Khata #${activeKhata.khata_number} (Remaining Khata Balance: ₹${activeKhata.remaining_amount.toLocaleString('en-IN')})`
+          : 'Initial payment recorded during bill confirmation',
       created_by: req.user?.email || 'admin',
       created_at: now,
     };
@@ -491,8 +548,7 @@ billsRouter.put('/:id', (req: AuthRequest, res: Response) => {
     customer_name,
     customer_phone,
     customer_address,
-    customer_taluko,
-    customer_district,
+    customer_village,
     customer_state,
     bill_date,
     items,
@@ -513,6 +569,14 @@ billsRouter.put('/:id', (req: AuthRequest, res: Response) => {
 
   if (!items || !Array.isArray(items) || items.length === 0) {
     return res.status(400).json({ success: false, message: 'At least one item is required.' });
+  }
+
+  let linkedKhata = bill.khata_id ? (db.khatas || []).find(k => k.id === bill.khata_id) || null : null;
+  if (linkedKhata && linkedKhata.status === 'closed') {
+    return res.status(400).json({
+      success: false,
+      message: `Bill #${bill.bill_number} belongs to closed Khata ${linkedKhata.khata_number} and cannot be edited after settlement.`,
+    });
   }
 
   const now = new Date().toISOString();
@@ -611,7 +675,7 @@ billsRouter.put('/:id', (req: AuthRequest, res: Response) => {
 
   const totalAmount = Math.max(0, Math.round((grossBeforeDiscount - finalDiscount) * 100) / 100);
 
-  if (bill.paid_amount > totalAmount) {
+  if (!linkedKhata && bill.paid_amount > totalAmount) {
     return res.status(400).json({ 
       success: false, 
       message: `Total bill amount (₹${totalAmount}) cannot be less than already recorded paid amount (₹${bill.paid_amount}).` 
@@ -643,16 +707,71 @@ billsRouter.put('/:id', (req: AuthRequest, res: Response) => {
     });
   }
 
-  // 4. Update bill records (and auto-link customer if account number changed & matches a party)
+  // 4. Update bill records (and Khata if applicable)
   db.bill_items = db.bill_items.filter(item => item.bill_id !== bill.id);
   db.bill_items.push(...newProcessedItems);
 
-  const pendingAmount = Math.round((totalAmount - bill.paid_amount) * 100) / 100;
+  let pendingAmount = Math.round((totalAmount - bill.paid_amount) * 100) / 100;
   let paymentStatus: 'Pending' | 'Partial Paid' | 'Full Paid' = 'Pending';
-  if (pendingAmount === 0) {
+
+  if (linkedKhata && bill.payment_source === 'khata') {
+    const oldTotal = bill.total_amount;
+    // Reverse old Khata usage & stock quantities
+    linkedKhata.used_amount = Math.round((linkedKhata.used_amount - oldTotal + totalAmount) * 100) / 100;
+    linkedKhata.remaining_amount = Math.round((linkedKhata.total_advance - linkedKhata.used_amount) * 100) / 100;
+    linkedKhata.updated_at = now;
+
+    for (const oldItem of existingItems) {
+      const kStock = (linkedKhata.stock_items || []).find(s => s.variant_id === oldItem.variant_id);
+      if (kStock) {
+        kStock.used_quantity = Math.max(0, Math.round((kStock.used_quantity - oldItem.quantity) * 100) / 100);
+      }
+    }
+    for (const newItem of newProcessedItems) {
+      const kStock = (linkedKhata.stock_items || []).find(s => s.variant_id === newItem.variant_id);
+      if (kStock) {
+        kStock.used_quantity = Math.round((kStock.used_quantity + newItem.quantity) * 100) / 100;
+      }
+    }
+
+    const diff = Math.round((oldTotal - totalAmount) * 100) / 100;
+    if (diff !== 0) {
+      db.khata_transactions.unshift({
+        id: `khtx_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+        khata_id: linkedKhata.id,
+        customer_id: bill.customer_id,
+        date: bill_date || bill.bill_date,
+        type: 'adjustment',
+        amount: diff,
+        balance_after: linkedKhata.remaining_amount,
+        bill_id: bill.id,
+        bill_number: bill.bill_number,
+        payment_mode: 'Khata',
+        notes: `Bill #${bill.bill_number} edited (₹${oldTotal.toLocaleString('en-IN')} → ₹${totalAmount.toLocaleString('en-IN')})`,
+        created_by: req.user?.email || 'admin',
+        created_at: now,
+      });
+    }
+
+    bill.paid_amount = totalAmount;
+    pendingAmount = 0;
     paymentStatus = 'Full Paid';
-  } else if (bill.paid_amount > 0) {
-    paymentStatus = 'Partial Paid';
+    bill.khata_balance_after = linkedKhata.remaining_amount;
+
+    // Update payment record for this bill if present
+    const khataPay = db.payments.find(p => p.bill_id === bill.id && p.payment_mode === 'Khata');
+    if (khataPay) {
+      khataPay.amount = totalAmount;
+      khataPay.new_paid_amount = totalAmount;
+      khataPay.remaining_amount = 0;
+      khataPay.notes = `Settled via Khata #${linkedKhata.khata_number} (Updated)`;
+    }
+  } else {
+    if (pendingAmount === 0) {
+      paymentStatus = 'Full Paid';
+    } else if (bill.paid_amount > 0) {
+      paymentStatus = 'Partial Paid';
+    }
   }
 
   if (customer_account_number !== undefined) {
@@ -667,8 +786,7 @@ billsRouter.put('/:id', (req: AuthRequest, res: Response) => {
         bill.customer_name = matchedCust.name;
         bill.customer_phone = matchedCust.phone;
         bill.customer_address = matchedCust.address || '';
-        bill.customer_taluko = matchedCust.taluko || '';
-        bill.customer_district = matchedCust.district || '';
+        bill.customer_village = matchedCust.village || '';
         bill.customer_state = matchedCust.state || '';
         // Sync existing payment records for this bill to the linked party
         for (const p of db.payments) {
@@ -684,8 +802,7 @@ billsRouter.put('/:id', (req: AuthRequest, res: Response) => {
   if (customer_name) bill.customer_name = customer_name.trim();
   if (customer_phone !== undefined) bill.customer_phone = customer_phone.trim();
   if (customer_address !== undefined) bill.customer_address = customer_address.trim();
-  if (customer_taluko !== undefined) bill.customer_taluko = customer_taluko.trim();
-  if (customer_district !== undefined) bill.customer_district = customer_district.trim();
+  if (customer_village !== undefined) bill.customer_village = customer_village.trim();
   if (customer_state !== undefined) bill.customer_state = customer_state.trim();
   if (bill_date) bill.bill_date = bill_date;
   if (notes !== undefined) bill.notes = notes.trim();
@@ -766,6 +883,14 @@ billsRouter.delete('/:id', (req: AuthRequest, res: Response) => {
     return res.status(404).json({ success: false, message: 'Bill not found.' });
   }
 
+  const linkedKhata = bill.khata_id ? (db.khatas || []).find(k => k.id === bill.khata_id) || null : null;
+  if (linkedKhata && linkedKhata.status === 'closed') {
+    return res.status(400).json({
+      success: false,
+      message: `Cannot archive Bill #${bill.bill_number} because it belongs to closed Khata ${linkedKhata.khata_number}.`,
+    });
+  }
+
   const now = new Date().toISOString();
 
   // Reverse stock deductions
@@ -793,6 +918,36 @@ billsRouter.delete('/:id', (req: AuthRequest, res: Response) => {
         created_at: now,
       });
     }
+  }
+
+  // Reverse Khata usage if billed via Khata
+  if (linkedKhata && bill.payment_source === 'khata') {
+    linkedKhata.used_amount = Math.max(0, Math.round((linkedKhata.used_amount - bill.total_amount) * 100) / 100);
+    linkedKhata.remaining_amount = Math.round((linkedKhata.total_advance - linkedKhata.used_amount) * 100) / 100;
+    linkedKhata.updated_at = now;
+
+    for (const item of items) {
+      const kStock = (linkedKhata.stock_items || []).find(s => s.variant_id === item.variant_id);
+      if (kStock) {
+        kStock.used_quantity = Math.max(0, Math.round((kStock.used_quantity - item.quantity) * 100) / 100);
+      }
+    }
+
+    db.khata_transactions.unshift({
+      id: `khtx_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+      khata_id: linkedKhata.id,
+      customer_id: bill.customer_id,
+      date: now.split('T')[0],
+      type: 'bill_reversal',
+      amount: bill.total_amount,
+      balance_after: linkedKhata.remaining_amount,
+      bill_id: bill.id,
+      bill_number: bill.bill_number,
+      payment_mode: 'Khata',
+      notes: `Reversed Bill #${bill.bill_number} (archived) back to Khata ${linkedKhata.khata_number}`,
+      created_by: req.user?.email || 'admin',
+      created_at: now,
+    });
   }
 
   bill.deleted_at = now;

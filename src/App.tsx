@@ -19,6 +19,7 @@ import { ResetPassword } from './pages/ResetPassword';
 import { Dashboard } from './pages/Dashboard';
 import { Products } from './pages/Products';
 import { Customers } from './pages/Customers';
+import { CustomerKhata } from './pages/CustomerKhata';
 import { CreateBill } from './pages/CreateBill';
 import { Bills } from './pages/Bills';
 import { BillDetail } from './pages/BillDetail';
@@ -96,6 +97,8 @@ function AppContent() {
         return 'Products & Inventory';
       case 'customers':
         return 'Customer Directory';
+      case 'customer-khata':
+        return 'Customer Khata & Hisab';
       case 'create-bill':
         return 'Create Material Bill';
       case 'bills':
@@ -139,6 +142,9 @@ function AppContent() {
           {currentPath === 'dashboard' && <Dashboard onNavigate={navigate} />}
           {currentPath === 'products' && <Products />}
           {currentPath === 'customers' && <Customers onNavigate={navigate} />}
+          {currentPath === 'customer-khata' && activeParamId && (
+            <CustomerKhata customerId={activeParamId} onNavigate={navigate} />
+          )}
           {currentPath === 'create-bill' && (
             <CreateBill onNavigate={navigate} initialCustomerId={activeParamId} />
           )}

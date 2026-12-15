@@ -55,8 +55,7 @@ export interface Customer {
   name: string;
   phone: string;
   address: string;
-  taluko: string;
-  district: string;
+  village: string;
   state: string;
   gst_number?: string;
   created_at: string;
@@ -93,8 +92,7 @@ export interface Bill {
   customer_name: string;
   customer_phone: string;
   customer_address: string;
-  customer_taluko: string;
-  customer_district: string;
+  customer_village: string;
   customer_state: string;
   bill_date: string;
   subtotal: number;
@@ -113,6 +111,11 @@ export interface Bill {
   reminder_note?: string;
   notes?: string;
   status: 'confirmed' | 'draft' | 'cancelled';
+  payment_source?: 'direct' | 'khata';
+  khata_id?: string | null;
+  khata_number?: string;
+  khata_balance_before?: number;
+  khata_balance_after?: number;
   items?: BillItem[];
   created_by: string;
   created_at: string;
@@ -132,11 +135,76 @@ export interface Payment {
   new_paid_amount: number;
   remaining_amount: number;
   payment_status: 'Pending' | 'Partial Paid' | 'Full Paid';
-  payment_mode: 'Cash' | 'Bank Transfer/NEFT' | 'Cheque' | 'UPI';
+  payment_mode: 'Cash' | 'Bank Transfer/NEFT' | 'Cheque' | 'UPI' | 'Khata';
   reference_number?: string;
   notes?: string;
   created_by: string;
   created_at: string;
+}
+
+export interface KhataStockItem {
+  id: string;
+  product_id: string;
+  variant_id: string;
+  product_name: string;
+  variant_name: string;
+  unit: string;
+  allocated_quantity: number | null;
+  used_quantity: number;
+  rate: number;
+}
+
+export interface KhataTransaction {
+  id: string;
+  khata_id: string;
+  customer_id: string;
+  date: string;
+  type:
+    | 'opening_advance'
+    | 'carry_forward'
+    | 'additional_advance'
+    | 'bill_usage'
+    | 'bill_reversal'
+    | 'write_off'
+    | 'adjustment';
+  amount: number;
+  balance_after: number;
+  bill_id?: string | null;
+  bill_number?: string | null;
+  payment_mode?: string;
+  notes?: string;
+  created_by: string;
+  created_at: string;
+}
+
+export interface Khata {
+  id: string;
+  customer_id: string;
+  customer_name: string;
+  customer_account_number?: string;
+  khata_number: string;
+  title: string;
+  start_date: string;
+  end_date?: string | null;
+  status: 'active' | 'closed';
+  carried_forward_amount: number;
+  initial_advance: number;
+  additional_advance: number;
+  total_advance: number;
+  used_amount: number;
+  remaining_amount: number;
+  closing_balance?: number | null;
+  written_off_amount?: number | null;
+  close_action?: 'written_off' | 'settled_zero' | 'carried_forward' | null;
+  close_notes?: string;
+  previous_khata_id?: string | null;
+  next_khata_id?: string | null;
+  stock_items: KhataStockItem[];
+  notes?: string;
+  created_by: string;
+  created_at: string;
+  updated_at: string;
+  closed_at?: string | null;
 }
 
 export interface StockTransaction {
@@ -217,6 +285,8 @@ export interface DatabaseSchema {
   stock_transactions: StockTransaction[];
   rozmel_entries: RozmelEntry[];
   due_reminders: DueReminder[];
+  khatas: Khata[];
+  khata_transactions: KhataTransaction[];
   settings: BusinessSettings;
 }
 
@@ -478,8 +548,7 @@ function getInitialData(): DatabaseSchema {
       name: 'Ramesh Patel (Patel Developers)',
       phone: '9825123456',
       address: 'Plot 42, Shivalik High Street, Near Science City',
-      taluko: 'Daskroi',
-      district: 'Ahmedabad',
+      village: 'Daskroi',
       state: 'Gujarat',
       gst_number: '24AABCP1234E1Z4',
       created_at: now,
@@ -492,8 +561,7 @@ function getInitialData(): DatabaseSchema {
       name: 'Vikram Singh Shekhawat',
       phone: '9414098765',
       address: 'Near Old Bus Stand, Village Road',
-      taluko: 'Kotputli',
-      district: 'Jaipur',
+      village: 'Kotputli',
       state: 'Rajasthan',
       gst_number: '',
       created_at: now,
@@ -506,8 +574,7 @@ function getInitialData(): DatabaseSchema {
       name: 'Kailash Choudhary (KK Infra)',
       phone: '9893011223',
       address: 'Sector 3, Industrial Area',
-      taluko: 'Huzur',
-      district: 'Bhopal',
+      village: 'Huzur',
       state: 'Madhya Pradesh',
       gst_number: '23AACCK5566L1ZP',
       created_at: now,
@@ -520,8 +587,7 @@ function getInitialData(): DatabaseSchema {
       name: 'Mahesh Contractor',
       phone: '9726488990',
       address: 'Khodiyar Chowk, Main Market',
-      taluko: 'Sanand',
-      district: 'Ahmedabad',
+      village: 'Sanand',
       state: 'Gujarat',
       created_at: now,
       updated_at: now,
@@ -537,8 +603,7 @@ function getInitialData(): DatabaseSchema {
       customer_name: 'Ramesh Patel (Patel Developers)',
       customer_phone: '9825123456',
       customer_address: 'Plot 42, Shivalik High Street, Near Science City',
-      customer_taluko: 'Daskroi',
-      customer_district: 'Ahmedabad',
+      customer_village: 'Daskroi',
       customer_state: 'Gujarat',
       bill_date: '2026-09-20',
       subtotal: 104500,
@@ -562,8 +627,7 @@ function getInitialData(): DatabaseSchema {
       customer_name: 'Vikram Singh Shekhawat',
       customer_phone: '9414098765',
       customer_address: 'Near Old Bus Stand, Village Road',
-      customer_taluko: 'Kotputli',
-      customer_district: 'Jaipur',
+      customer_village: 'Kotputli',
       customer_state: 'Rajasthan',
       bill_date: '2026-09-25',
       subtotal: 52400,
@@ -587,8 +651,7 @@ function getInitialData(): DatabaseSchema {
       customer_name: 'Kailash Choudhary (KK Infra)',
       customer_phone: '9893011223',
       customer_address: 'Sector 3, Industrial Area',
-      customer_taluko: 'Huzur',
-      customer_district: 'Bhopal',
+      customer_village: 'Huzur',
       customer_state: 'Madhya Pradesh',
       bill_date: '2026-09-28',
       subtotal: 78000,
@@ -828,6 +891,8 @@ function getInitialData(): DatabaseSchema {
     stock_transactions: initialStockTransactions,
     rozmel_entries: [],
     due_reminders: [],
+    khatas: [],
+    khata_transactions: [],
     settings: initialSettings,
   };
 }
@@ -850,6 +915,14 @@ export function getDatabase(): DatabaseSchema {
           dbInstance.due_reminders = [];
           changed = true;
         }
+        if (!Array.isArray(dbInstance.khatas)) {
+          dbInstance.khatas = [];
+          changed = true;
+        }
+        if (!Array.isArray(dbInstance.khata_transactions)) {
+          dbInstance.khata_transactions = [];
+          changed = true;
+        }
         // Backfill account numbers on existing customers if missing
         let nextAcc = 101;
         const usedAccs = new Set(
@@ -866,14 +939,37 @@ export function getDatabase(): DatabaseSchema {
             changed = true;
           }
         }
-        // Backfill customer_account_number on existing bills if missing
+        // Migrate customers from taluko/district to village
+        for (const c of dbInstance.customers || []) {
+          const raw = c as any;
+          if (raw.village === undefined) {
+            raw.village = raw.taluko || raw.district || '';
+            changed = true;
+          }
+          if ('taluko' in raw || 'district' in raw) {
+            delete raw.taluko;
+            delete raw.district;
+            changed = true;
+          }
+        }
+        // Backfill customer_account_number & migrate village on existing bills
         for (const b of dbInstance.bills || []) {
+          const rawB = b as any;
           if (b.customer_account_number === undefined) {
             const cust = dbInstance.customers.find(c => c.id === b.customer_id);
             if (cust?.account_number) {
               b.customer_account_number = cust.account_number;
               changed = true;
             }
+          }
+          if (rawB.customer_village === undefined) {
+            rawB.customer_village = rawB.customer_taluko || rawB.customer_district || '';
+            changed = true;
+          }
+          if ('customer_taluko' in rawB || 'customer_district' in rawB) {
+            delete rawB.customer_taluko;
+            delete rawB.customer_district;
+            changed = true;
           }
         }
         // Backfill bill display preferences (Cash Memo default, hide GSTIN by default)

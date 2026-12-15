@@ -41,8 +41,7 @@ export interface Customer {
   name: string;
   phone: string;
   address: string;
-  taluko: string;
-  district: string;
+  village: string;
   state: string;
   gst_number?: string;
   total_bills?: number;
@@ -50,9 +49,81 @@ export interface Customer {
   total_paid?: number;
   total_pending?: number;
   pending_bills_count?: number;
+  active_khata?: Khata | null;
+  past_khatas_count?: number;
   created_at: string;
   updated_at: string;
   deleted_at: string | null;
+}
+
+export interface KhataStockItem {
+  id: string;
+  product_id: string;
+  variant_id: string;
+  product_name: string;
+  variant_name: string;
+  unit: string;
+  allocated_quantity: number | null;
+  used_quantity: number;
+  rate: number;
+}
+
+export interface KhataTransaction {
+  id: string;
+  khata_id: string;
+  customer_id: string;
+  date: string;
+  type:
+    | 'opening_advance'
+    | 'carry_forward'
+    | 'additional_advance'
+    | 'bill_usage'
+    | 'bill_reversal'
+    | 'write_off'
+    | 'adjustment';
+  amount: number;
+  balance_after: number;
+  bill_id?: string | null;
+  bill_number?: string | null;
+  payment_mode?: string;
+  notes?: string;
+  created_by: string;
+  created_at: string;
+}
+
+export interface Khata {
+  id: string;
+  customer_id: string;
+  customer_name: string;
+  customer_account_number?: string;
+  khata_number: string;
+  title: string;
+  start_date: string;
+  end_date?: string | null;
+  status: 'active' | 'closed';
+  carried_forward_amount: number;
+  initial_advance: number;
+  additional_advance: number;
+  total_advance: number;
+  used_amount: number;
+  remaining_amount: number;
+  closing_balance?: number | null;
+  written_off_amount?: number | null;
+  close_action?: 'written_off' | 'settled_zero' | 'carried_forward' | null;
+  close_notes?: string;
+  previous_khata_id?: string | null;
+  next_khata_id?: string | null;
+  stock_items: KhataStockItem[];
+  notes?: string;
+  bills?: Bill[];
+  bills_count?: number;
+  transactions?: KhataTransaction[];
+  customer?: Customer;
+  settings?: BusinessSettings;
+  created_by: string;
+  created_at: string;
+  updated_at: string;
+  closed_at?: string | null;
 }
 
 export interface BillItem {
@@ -84,8 +155,7 @@ export interface Bill {
   customer_name: string;
   customer_phone: string;
   customer_address: string;
-  customer_taluko: string;
-  customer_district: string;
+  customer_village: string;
   customer_state: string;
   bill_date: string;
   subtotal: number;
@@ -102,6 +172,11 @@ export interface Bill {
   reminder_note?: string;
   notes?: string;
   status: 'confirmed' | 'draft' | 'cancelled';
+  payment_source?: 'direct' | 'khata';
+  khata_id?: string | null;
+  khata_number?: string;
+  khata_balance_before?: number;
+  khata_balance_after?: number;
   items?: BillItem[];
   item_count?: number;
   items_summary?: string;
@@ -125,7 +200,7 @@ export interface Payment {
   new_paid_amount: number;
   remaining_amount: number;
   payment_status: 'Pending' | 'Partial Paid' | 'Full Paid';
-  payment_mode: 'Cash' | 'Bank Transfer/NEFT' | 'Cheque' | 'UPI';
+  payment_mode: 'Cash' | 'Bank Transfer/NEFT' | 'Cheque' | 'UPI' | 'Khata';
   reference_number?: string;
   notes?: string;
   created_by: string;
@@ -168,6 +243,23 @@ export interface BusinessSettings {
   terms_conditions: string;
 }
 
+export interface DashboardKhataItem {
+  id: string;
+  khata_number: string;
+  title: string;
+  customer_id: string;
+  customer_name: string;
+  customer_account_number?: string;
+  customer_phone?: string;
+  customer_village?: string;
+  start_date: string;
+  total_advance: number;
+  used_amount: number;
+  remaining_amount: number;
+  bills_count: number;
+  last_bill_date?: string | null;
+}
+
 export interface DashboardStats {
   stats: {
     total_revenue: number;
@@ -185,6 +277,14 @@ export interface DashboardStats {
   recent_payments: Payment[];
   top_pending_bills: Bill[];
   low_stock_variants: (ProductVariant & { product_name: string; category: string })[];
+  khata_overview?: {
+    total_active_khatas: number;
+    negative_khatas_count: number;
+    total_khata_due: number;
+    positive_khatas_count: number;
+    total_khata_credit: number;
+    active_khatas: DashboardKhataItem[];
+  };
 }
 
 export interface RozmelEntry {

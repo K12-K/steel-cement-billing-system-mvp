@@ -22,8 +22,7 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
   const [name, setName] = useState<string>('');
   const [phone, setPhone] = useState<string>('');
   const [address, setAddress] = useState<string>('');
-  const [taluko, setTaluko] = useState<string>('');
-  const [district, setDistrict] = useState<string>('');
+  const [village, setVillage] = useState<string>('');
   const [state, setState] = useState<string>('Gujarat');
   const [gstNumber, setGstNumber] = useState<string>('');
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
@@ -35,8 +34,7 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
       setName(customerToEdit.name);
       setPhone(customerToEdit.phone || '');
       setAddress(customerToEdit.address || '');
-      setTaluko(customerToEdit.taluko || '');
-      setDistrict(customerToEdit.district || '');
+      setVillage(customerToEdit.village || '');
       setState(customerToEdit.state || 'Gujarat');
       setGstNumber(customerToEdit.gst_number || '');
     } else {
@@ -44,8 +42,7 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
       setName('');
       setPhone('');
       setAddress('');
-      setTaluko('');
-      setDistrict('');
+      setVillage('');
       setState('Gujarat');
       setGstNumber('');
     }
@@ -70,8 +67,7 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
         name: name.trim(),
         phone: phone.trim(),
         address: address.trim(),
-        taluko: taluko.trim(),
-        district: district.trim(),
+        village: village.trim(),
         state: state.trim(),
         gst_number: gstNumber.trim(),
       };
@@ -202,29 +198,16 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
-                Taluko / Tehsil
+                Village
               </label>
               <input
                 type="text"
-                value={taluko}
-                onChange={(e) => setTaluko(e.target.value)}
+                value={village}
+                onChange={(e) => setVillage(e.target.value)}
                 placeholder="e.g. Daskroi"
-                className="w-full px-3 py-2 bg-slate-950/80 border border-slate-700/80 rounded-xl text-sm text-white placeholder-slate-500 focus:outline-hidden focus:border-amber-500"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
-                District
-              </label>
-              <input
-                type="text"
-                value={district}
-                onChange={(e) => setDistrict(e.target.value)}
-                placeholder="e.g. Ahmedabad"
                 className="w-full px-3 py-2 bg-slate-950/80 border border-slate-700/80 rounded-xl text-sm text-white placeholder-slate-500 focus:outline-hidden focus:border-amber-500"
               />
             </div>

@@ -80,12 +80,12 @@
       "variant_name": "8mm Sariya",
       "sku": "SAR-8MM",
       "unit": "KG",
-      "stock_quantity": 4700,
+      "stock_quantity": 4800,
       "low_stock_threshold": 1000,
       "price": 64.5,
       "status": "active",
       "created_at": "2026-09-30T17:45:59.063Z",
-      "updated_at": "2026-10-01T11:51:50.663Z",
+      "updated_at": "2026-09-30T17:45:59.063Z",
       "deleted_at": null
     },
     {
@@ -245,114 +245,70 @@
   ],
   "customers": [
     {
-      "id": "cust_1790855510663_3zgf",
-      "name": "Daroli Ma",
-      "phone": "9837564732",
-      "address": "",
-      "taluko": "",
-      "district": "",
-      "state": "Gujarat",
-      "created_at": "2026-10-01T11:51:50.663Z",
-      "updated_at": "2026-10-01T11:51:50.663Z",
-      "deleted_at": null,
-      "account_number": "101"
-    },
-    {
       "id": "cust_1790790383300_jodc",
       "name": "Test Site Contractor",
       "phone": "9988776655",
       "address": "",
-      "taluko": "",
-      "district": "",
+      "village": "",
       "state": "",
       "created_at": "2026-09-30T17:46:23.300Z",
       "updated_at": "2026-09-30T17:46:23.300Z",
       "deleted_at": null,
-      "account_number": "102"
+      "account_number": "101"
     },
     {
       "id": "cust_1",
       "name": "Ramesh Patel (Patel Developers)",
       "phone": "9825123456",
       "address": "Plot 42, Shivalik High Street, Near Science City",
-      "taluko": "Daskroi",
-      "district": "Ahmedabad",
+      "village": "Daskroi",
       "state": "Gujarat",
       "gst_number": "24AABCP1234E1Z4",
       "created_at": "2026-09-30T17:45:59.063Z",
       "updated_at": "2026-09-30T17:45:59.063Z",
       "deleted_at": null,
-      "account_number": "103"
+      "account_number": "102"
     },
     {
       "id": "cust_2",
       "name": "Vikram Singh Shekhawat",
       "phone": "9414098765",
       "address": "Near Old Bus Stand, Village Road",
-      "taluko": "Kotputli",
-      "district": "Jaipur",
+      "village": "Kotputli",
       "state": "Rajasthan",
       "gst_number": "",
       "created_at": "2026-09-30T17:45:59.063Z",
       "updated_at": "2026-09-30T17:45:59.063Z",
       "deleted_at": null,
-      "account_number": "104"
+      "account_number": "103"
     },
     {
       "id": "cust_3",
       "name": "Kailash Choudhary (KK Infra)",
       "phone": "9893011223",
       "address": "Sector 3, Industrial Area",
-      "taluko": "Huzur",
-      "district": "Bhopal",
+      "village": "Huzur",
       "state": "Madhya Pradesh",
       "gst_number": "23AACCK5566L1ZP",
       "created_at": "2026-09-30T17:45:59.063Z",
       "updated_at": "2026-09-30T17:45:59.063Z",
       "deleted_at": null,
-      "account_number": "105"
+      "account_number": "104"
     },
     {
       "id": "cust_4",
       "name": "Mahesh Contractor",
       "phone": "9726488990",
       "address": "Khodiyar Chowk, Main Market",
-      "taluko": "Sanand",
-      "district": "Ahmedabad",
+      "village": "Sanand",
       "state": "Gujarat",
       "created_at": "2026-09-30T17:45:59.063Z",
       "updated_at": "2026-09-30T17:45:59.063Z",
       "deleted_at": null,
-      "account_number": "106"
+      "account_number": "105"
     }
   ],
   "bills": [
-    {
-      "id": "bill_1790855510663_ty3v",
-      "bill_number": "BILL-2026-0005",
-      "customer_id": "cust_1790855510663_3zgf",
-      "customer_name": "Daroli Ma",
-      "customer_phone": "9837564732",
-      "customer_address": "",
-      "customer_taluko": "",
-      "customer_district": "",
-      "customer_state": "Gujarat",
-      "bill_date": "2026-10-01",
-      "subtotal": 6450,
-      "total_amount": 6450,
-      "paid_amount": 3223,
-      "pending_amount": 3227,
-      "payment_status": "Partial Paid",
-      "reminder_type": "2 Weeks",
-      "reminder_date": "2026-10-15",
-      "notes": "",
-      "status": "confirmed",
-      "created_by": "admin@steelsariya.com",
-      "created_at": "2026-10-01T11:51:50.663Z",
-      "updated_at": "2026-10-01T11:51:50.663Z",
-      "deleted_at": null,
-      "customer_account_number": "101"
-    },
     {
       "id": "bill_1790790383300_5gky",
       "bill_number": "BILL-2026-0004",
@@ -360,8 +316,7 @@
       "customer_name": "Test Site Contractor",
       "customer_phone": "9988776655",
       "customer_address": "",
-      "customer_taluko": "",
-      "customer_district": "",
+      "customer_village": "",
       "customer_state": "",
       "bill_date": "2026-09-30",
       "subtotal": 12600,
@@ -377,7 +332,7 @@
       "created_at": "2026-09-30T17:46:23.300Z",
       "updated_at": "2026-09-30T17:46:28.639Z",
       "deleted_at": "2026-09-30T17:46:34.968Z",
-      "customer_account_number": "102"
+      "customer_account_number": "101"
     },
     {
       "id": "bill_1",
@@ -386,8 +341,7 @@
       "customer_name": "Ramesh Patel (Patel Developers)",
       "customer_phone": "9825123456",
       "customer_address": "Plot 42, Shivalik High Street, Near Science City",
-      "customer_taluko": "Daskroi",
-      "customer_district": "Ahmedabad",
+      "customer_village": "Daskroi",
       "customer_state": "Gujarat",
       "bill_date": "2026-09-20",
       "subtotal": 104500,
@@ -403,7 +357,7 @@
       "created_at": "2026-09-20T10:15:00.000Z",
       "updated_at": "2026-09-22T14:30:00.000Z",
       "deleted_at": null,
-      "customer_account_number": "103"
+      "customer_account_number": "102"
     },
     {
       "id": "bill_2",
@@ -412,8 +366,7 @@
       "customer_name": "Vikram Singh Shekhawat",
       "customer_phone": "9414098765",
       "customer_address": "Near Old Bus Stand, Village Road",
-      "customer_taluko": "Kotputli",
-      "customer_district": "Jaipur",
+      "customer_village": "Kotputli",
       "customer_state": "Rajasthan",
       "bill_date": "2026-09-25",
       "subtotal": 52400,
@@ -429,7 +382,7 @@
       "created_at": "2026-09-25T11:00:00.000Z",
       "updated_at": "2026-09-25T11:00:00.000Z",
       "deleted_at": null,
-      "customer_account_number": "104"
+      "customer_account_number": "103"
     },
     {
       "id": "bill_3",
@@ -438,8 +391,7 @@
       "customer_name": "Kailash Choudhary (KK Infra)",
       "customer_phone": "9893011223",
       "customer_address": "Sector 3, Industrial Area",
-      "customer_taluko": "Huzur",
-      "customer_district": "Bhopal",
+      "customer_village": "Huzur",
       "customer_state": "Madhya Pradesh",
       "bill_date": "2026-09-28",
       "subtotal": 78000,
@@ -455,7 +407,7 @@
       "created_at": "2026-09-28T09:45:00.000Z",
       "updated_at": "2026-09-28T09:45:00.000Z",
       "deleted_at": null,
-      "customer_account_number": "105"
+      "customer_account_number": "104"
     }
   ],
   "bill_items": [
@@ -554,38 +506,9 @@
       "quantity": 200,
       "rate": 63,
       "total": 12600
-    },
-    {
-      "id": "item_1790855510668_0_czu",
-      "bill_id": "bill_1790855510663_ty3v",
-      "product_id": "prod_1",
-      "variant_id": "var_1",
-      "product_name_snapshot": "TMT 550D Steel Sariya",
-      "variant_name_snapshot": "8mm Sariya",
-      "unit": "KG",
-      "quantity": 100,
-      "rate": 64.5,
-      "total": 6450
     }
   ],
   "payments": [
-    {
-      "id": "pay_1790855510676_p4ms",
-      "bill_id": "bill_1790855510663_ty3v",
-      "bill_number": "BILL-2026-0005",
-      "customer_id": "cust_1790855510663_3zgf",
-      "customer_name": "Daroli Ma",
-      "payment_date": "2026-10-01",
-      "amount": 3223,
-      "previous_paid_amount": 0,
-      "new_paid_amount": 3223,
-      "remaining_amount": 3227,
-      "payment_status": "Partial Paid",
-      "payment_mode": "Cash",
-      "notes": "Initial payment recorded during bill confirmation",
-      "created_by": "admin@steelsariya.com",
-      "created_at": "2026-10-01T11:51:50.663Z"
-    },
     {
       "id": "pay_1790790388639_jum0",
       "bill_id": "bill_1790790383300_5gky",
@@ -734,21 +657,6 @@
       "notes": "Inventory restored from soft-deleted Bill #BILL-2026-0004",
       "created_by": "admin@steelsariya.com",
       "created_at": "2026-09-30T17:46:34.968Z"
-    },
-    {
-      "id": "st_1790855510676_rvur",
-      "variant_id": "var_1",
-      "product_name": "TMT 550D Steel Sariya",
-      "variant_name": "8mm Sariya",
-      "bill_id": "bill_1790855510663_ty3v",
-      "bill_number": "BILL-2026-0005",
-      "transaction_type": "bill_deduction",
-      "quantity": 100,
-      "previous_stock": 4800,
-      "new_stock": 4700,
-      "notes": "Bill #BILL-2026-0005 dispatch for Daroli Ma",
-      "created_by": "admin@steelsariya.com",
-      "created_at": "2026-10-01T11:51:50.663Z"
     }
   ],
   "settings": {
@@ -771,5 +679,7 @@
     "show_bank_details_on_bills": false
   },
   "rozmel_entries": [],
-  "due_reminders": []
+  "due_reminders": [],
+  "khatas": [],
+  "khata_transactions": []
 }

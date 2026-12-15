@@ -81,6 +81,49 @@ dashboardRouter.get('/stats', (req: AuthRequest, res: Response) => {
       };
     });
 
+  // Khata Overview (Active Khatas & Negative / Overdrawn Balances)
+  const round2 = (n: number) => Math.round((Number(n) || 0) * 100) / 100;
+  const activeKhatasRaw = (db.khatas || []).filter(k => {
+    if (k.status !== 'active') return false;
+    const cust = db.customers.find(c => c.id === k.customer_id);
+    return !cust || !cust.deleted_at;
+  });
+
+  const activeKhatas = activeKhatasRaw
+    .map(k => {
+      const cust = db.customers.find(c => c.id === k.customer_id);
+      const khataBills = nonDeletedBills
+        .filter(b => b.khata_id === k.id)
+        .sort((a, b) => (b.bill_date || '').localeCompare(a.bill_date || ''));
+
+      return {
+        id: k.id,
+        khata_number: k.khata_number,
+        title: k.title,
+        customer_id: k.customer_id,
+        customer_name: cust?.name || k.customer_name,
+        customer_account_number: cust?.account_number || k.customer_account_number || '',
+        customer_phone: cust?.phone || '',
+        customer_village: cust?.village || '',
+        start_date: k.start_date,
+        total_advance: round2(k.total_advance),
+        used_amount: round2(k.used_amount),
+        remaining_amount: round2(k.remaining_amount),
+        bills_count: khataBills.length,
+        last_bill_date: khataBills[0]?.bill_date || null,
+      };
+    })
+    .sort((a, b) => a.remaining_amount - b.remaining_amount);
+
+  const negativeKhatas = activeKhatas.filter(k => k.remaining_amount < 0);
+  const positiveKhatas = activeKhatas.filter(k => k.remaining_amount > 0);
+  const totalKhataDue = round2(
+    negativeKhatas.reduce((sum, k) => sum + Math.abs(k.remaining_amount), 0)
+  );
+  const totalKhataCredit = round2(
+    positiveKhatas.reduce((sum, k) => sum + k.remaining_amount, 0)
+  );
+
   return res.json({
     success: true,
     stats: {
@@ -99,5 +142,13 @@ dashboardRouter.get('/stats', (req: AuthRequest, res: Response) => {
     recent_payments: recentPayments,
     top_pending_bills: topPendingBills,
     low_stock_variants: lowStockVariants,
+    khata_overview: {
+      total_active_khatas: activeKhatas.length,
+      negative_khatas_count: negativeKhatas.length,
+      total_khata_due: totalKhataDue,
+      positive_khatas_count: positiveKhatas.length,
+      total_khata_credit: totalKhataCredit,
+      active_khatas: activeKhatas,
+    },
   });
 });

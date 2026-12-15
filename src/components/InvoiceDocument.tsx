@@ -18,8 +18,7 @@ export const InvoiceDocument = forwardRef<HTMLDivElement, InvoiceDocumentProps>(
 
     const fullAddress = [
       bill.customer_address,
-      bill.customer_taluko,
-      bill.customer_district,
+      bill.customer_village,
       bill.customer_state,
     ]
       .filter(Boolean)
@@ -104,14 +103,18 @@ export const InvoiceDocument = forwardRef<HTMLDivElement, InvoiceDocumentProps>(
             <div className="sm:col-span-4 px-3 py-2 flex items-center justify-between sm:justify-end gap-2">
               <span className="text-[11px] font-semibold text-slate-600 sm:hidden">Status:</span>
               <span
-                className={`inline-block font-bold uppercase px-2 py-0.5 rounded text-[10px] border ${bill.payment_status === 'Full Paid'
-                    ? 'bg-emerald-50 text-emerald-800 border-emerald-300'
-                    : bill.payment_status === 'Partial Paid'
-                      ? 'bg-amber-50 text-amber-800 border-amber-300'
-                      : 'bg-rose-50 text-rose-800 border-rose-300'
+                className={`inline-block font-bold uppercase px-2 py-0.5 rounded text-[10px] border ${bill.payment_source === 'khata'
+                    ? 'bg-indigo-50 text-indigo-800 border-indigo-300'
+                    : bill.payment_status === 'Full Paid'
+                      ? 'bg-emerald-50 text-emerald-800 border-emerald-300'
+                      : bill.payment_status === 'Partial Paid'
+                        ? 'bg-amber-50 text-amber-800 border-amber-300'
+                        : 'bg-rose-50 text-rose-800 border-rose-300'
                   }`}
               >
-                {bill.payment_status}
+                {bill.payment_source === 'khata'
+                  ? `KHATA${bill.khata_number ? ` (${bill.khata_number})` : ''}`
+                  : bill.payment_status}
               </span>
             </div>
           </div>
@@ -255,18 +258,34 @@ export const InvoiceDocument = forwardRef<HTMLDivElement, InvoiceDocumentProps>(
               <p className="text-slate-900 font-semibold leading-relaxed">{amountInWords}</p>
             </div>
 
-            {(bill.paid_amount > 0 || bill.pending_amount > 0) && (
+            {bill.payment_source === 'khata' ? (
               <div className="pt-2 border-t border-slate-200 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px]">
-                <span className="text-emerald-800 font-bold">
-                  Paid: {formatMoney(bill.paid_amount)}
+                <span className="text-indigo-800 font-bold">
+                  Paid via Khata {bill.khata_number ? `(${bill.khata_number})` : ''}
                 </span>
-                <span
-                  className={`font-bold ${bill.pending_amount > 0 ? 'text-amber-800' : 'text-slate-500'
-                    }`}
-                >
-                  Balance Pending: {formatMoney(bill.pending_amount)}
-                </span>
+                {bill.khata_balance_after !== undefined && (
+                  <span
+                    className={`font-bold ${bill.khata_balance_after >= 0 ? 'text-emerald-800' : 'text-rose-700'
+                      }`}
+                  >
+                    Khata Rem. After Bill: {formatMoney(bill.khata_balance_after)}
+                  </span>
+                )}
               </div>
+            ) : (
+              (bill.paid_amount > 0 || bill.pending_amount > 0) && (
+                <div className="pt-2 border-t border-slate-200 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px]">
+                  <span className="text-emerald-800 font-bold">
+                    Paid: {formatMoney(bill.paid_amount)}
+                  </span>
+                  <span
+                    className={`font-bold ${bill.pending_amount > 0 ? 'text-amber-800' : 'text-slate-500'
+                      }`}
+                  >
+                    Balance Pending: {formatMoney(bill.pending_amount)}
+                  </span>
+                </div>
+              )
             )}
           </div>
 

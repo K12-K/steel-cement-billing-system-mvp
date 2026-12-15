@@ -9,7 +9,8 @@ import {
   Clock,
   Hash,
   Hammer,
-  Tag
+  Tag,
+  BookOpenCheck
 } from 'lucide-react';
 import { Bill, Customer, Product, LaborChargeItem } from '../types';
 import { api } from '../services/api';
@@ -51,8 +52,7 @@ export const EditBill: React.FC<EditBillProps> = ({ billId, onNavigate }) => {
   const [customerName, setCustomerName] = useState<string>('');
   const [customerPhone, setCustomerPhone] = useState<string>('');
   const [customerAddress, setCustomerAddress] = useState<string>('');
-  const [customerTaluko, setCustomerTaluko] = useState<string>('');
-  const [customerDistrict, setCustomerDistrict] = useState<string>('');
+  const [customerVillage, setCustomerVillage] = useState<string>('');
   const [customerState, setCustomerState] = useState<string>('');
   const [billDate, setBillDate] = useState<string>('');
   const [reminderDate, setReminderDate] = useState<string>('');
@@ -86,8 +86,7 @@ export const EditBill: React.FC<EditBillProps> = ({ billId, onNavigate }) => {
         setCustomerName(b.customer_name);
         setCustomerPhone(b.customer_phone || '');
         setCustomerAddress(b.customer_address || '');
-        setCustomerTaluko(b.customer_taluko || '');
-        setCustomerDistrict(b.customer_district || '');
+        setCustomerVillage(b.customer_village || '');
         setCustomerState(b.customer_state || '');
         setBillDate(b.bill_date);
         setReminderDate(b.reminder_date || '');
@@ -159,8 +158,7 @@ export const EditBill: React.FC<EditBillProps> = ({ billId, onNavigate }) => {
       setCustomerName(matched.name);
       setCustomerPhone(matched.phone || '');
       setCustomerAddress(matched.address || '');
-      setCustomerTaluko(matched.taluko || '');
-      setCustomerDistrict(matched.district || '');
+      setCustomerVillage(matched.village || '');
       setCustomerState(matched.state || '');
     }
   };
@@ -277,7 +275,7 @@ export const EditBill: React.FC<EditBillProps> = ({ billId, onNavigate }) => {
       return;
     }
 
-    if (bill && bill.paid_amount > totalAmount) {
+    if (bill && bill.payment_source !== 'khata' && bill.paid_amount > totalAmount) {
       setError(`New bill total (₹${totalAmount}) cannot be less than already recorded payments (₹${bill.paid_amount}).`);
       return;
     }
@@ -299,8 +297,7 @@ export const EditBill: React.FC<EditBillProps> = ({ billId, onNavigate }) => {
         customer_name: customerName.trim(),
         customer_phone: customerPhone.trim(),
         customer_address: customerAddress.trim(),
-        customer_taluko: customerTaluko.trim(),
-        customer_district: customerDistrict.trim(),
+        customer_village: customerVillage.trim(),
         customer_state: customerState.trim(),
         bill_date: billDate,
         reminder_date: reminderDate || null,
@@ -367,6 +364,15 @@ export const EditBill: React.FC<EditBillProps> = ({ billId, onNavigate }) => {
           <div className="p-4 bg-rose-500/10 border border-rose-500/20 rounded-2xl text-xs text-rose-300 flex items-start gap-2.5">
             <AlertCircle className="w-4 h-4 shrink-0 text-rose-400 mt-0.5" />
             <span>{error}</span>
+          </div>
+        )}
+
+        {bill.payment_source === 'khata' && (
+          <div className="p-4 bg-indigo-500/10 border border-indigo-500/30 rounded-2xl text-xs text-indigo-200 flex items-start gap-2.5">
+            <BookOpenCheck className="w-4 h-4 shrink-0 text-indigo-400 mt-0.5" />
+            <span>
+              This bill is charged to Khata <strong>{bill.khata_number}</strong>. Updating items or charges will automatically recalculate both inventory and the active Khata balance &amp; stock usage. (Closed Khata bills cannot be edited.)
+            </span>
           </div>
         )}
 
@@ -442,23 +448,23 @@ export const EditBill: React.FC<EditBillProps> = ({ billId, onNavigate }) => {
             </div>
             <div>
               <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
-                Taluko
+                Village
               </label>
               <input
                 type="text"
-                value={customerTaluko}
-                onChange={(e) => setCustomerTaluko(e.target.value)}
+                value={customerVillage}
+                onChange={(e) => setCustomerVillage(e.target.value)}
                 className="w-full px-3 py-2 bg-slate-950/80 border border-slate-700/80 rounded-xl text-xs text-white focus:outline-hidden focus:border-amber-500"
               />
             </div>
             <div>
               <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
-                District
+                State
               </label>
               <input
                 type="text"
-                value={customerDistrict}
-                onChange={(e) => setCustomerDistrict(e.target.value)}
+                value={customerState}
+                onChange={(e) => setCustomerState(e.target.value)}
                 className="w-full px-3 py-2 bg-slate-950/80 border border-slate-700/80 rounded-xl text-xs text-white focus:outline-hidden focus:border-amber-500"
               />
             </div>

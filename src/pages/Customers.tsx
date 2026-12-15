@@ -14,7 +14,8 @@ import {
   Clock,
   Eye,
   CheckCircle2,
-  FilePlus2
+  FilePlus2,
+  BookOpenCheck
 } from 'lucide-react';
 import { Customer, Bill, Payment } from '../types';
 import { api } from '../services/api';
@@ -154,7 +155,7 @@ export const Customers: React.FC<CustomersProps> = ({ onNavigate, onSelectCustom
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search by A/C No., customer name, phone, taluko, or district..."
+              placeholder="Search by A/C No., customer name, phone, or village..."
               className="w-full pl-9 pr-4 py-2 bg-slate-950/80 border border-slate-700/80 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-hidden focus:border-amber-500"
             />
           </div>
@@ -207,10 +208,11 @@ export const Customers: React.FC<CustomersProps> = ({ onNavigate, onSelectCustom
                   <th className="py-3 px-4 sm:px-6">A/C No.</th>
                   <th className="py-3 px-4">Customer / Firm</th>
                   <th className="py-3 px-4">Phone</th>
-                  <th className="py-3 px-4">Location (Taluko / District)</th>
+                  <th className="py-3 px-4">Village</th>
                   <th className="py-3 px-4 text-right">Total Billed</th>
                   <th className="py-3 px-4 text-right">Total Paid</th>
                   <th className="py-3 px-4 text-right">Pending Balance</th>
+                  <th className="py-3 px-4 text-right">Khata Status</th>
                   <th className="py-3 px-4 sm:px-6 text-right">Actions</th>
                 </tr>
               </thead>
@@ -256,8 +258,7 @@ export const Customers: React.FC<CustomersProps> = ({ onNavigate, onSelectCustom
 
                       {/* Location */}
                       <td className="py-3 px-4 whitespace-nowrap text-slate-300">
-                        {cust.taluko ? `${cust.taluko}, ` : ''}
-                        {cust.district || '-'}
+                        {cust.village || '-'}
                         {cust.state ? ` (${cust.state})` : ''}
                       </td>
 
@@ -279,9 +280,46 @@ export const Customers: React.FC<CustomersProps> = ({ onNavigate, onSelectCustom
                         </span>
                       </td>
 
+                      {/* Khata Status */}
+                      <td className="py-3 px-4 text-right whitespace-nowrap">
+                        {cust.active_khata ? (
+                          <button
+                            onClick={() => onNavigate('customer-khata', cust.id)}
+                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[11px] font-bold border transition-colors ${cust.active_khata.remaining_amount >= 0
+                                ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/25'
+                                : 'bg-rose-500/15 border-rose-500/30 text-rose-300 hover:bg-rose-500/25'
+                              }`}
+                            title={`Open Khata ${cust.active_khata.khata_number}`}
+                          >
+                            <BookOpenCheck className="w-3 h-3" />
+                            <span>
+                              {cust.active_khata.remaining_amount < 0 ? '-' : ''}₹
+                              {Math.abs(cust.active_khata.remaining_amount).toLocaleString('en-IN')}
+                            </span>
+                          </button>
+                        ) : (
+                          <button
+                            onClick={() => onNavigate('customer-khata', cust.id)}
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[11px] font-semibold bg-slate-800 border border-slate-700 text-slate-400 hover:text-amber-300 hover:border-amber-500/40 transition-colors"
+                          >
+                            <BookOpenCheck className="w-3 h-3" />
+                            <span>
+                              {(cust.past_khatas_count || 0) > 0 ? `History (${cust.past_khatas_count})` : 'Open Khata'}
+                            </span>
+                          </button>
+                        )}
+                      </td>
+
                       {/* Actions */}
                       <td className="py-3 px-4 sm:px-6 text-right whitespace-nowrap">
                         <div className="flex items-center justify-end gap-1.5">
+                          <button
+                            onClick={() => onNavigate('customer-khata', cust.id)}
+                            className="p-1.5 text-emerald-400 hover:text-white rounded-lg hover:bg-emerald-600/30 transition-colors"
+                            title="Manage Customer Khata"
+                          >
+                            <BookOpenCheck className="w-4 h-4" />
+                          </button>
                           <button
                             onClick={() => handleCreateBillForCustomer(cust)}
                             className="p-1.5 text-amber-400 hover:text-white rounded-lg hover:bg-amber-600/30 transition-colors"
@@ -472,7 +510,19 @@ export const Customers: React.FC<CustomersProps> = ({ onNavigate, onSelectCustom
               </div>
             </div>
 
-            <div className="mt-4 pt-3 border-t border-slate-800 flex justify-end">
+            <div className="mt-4 pt-3 border-t border-slate-800 flex items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  const cid = ledgerCustomer.customer.id;
+                  setLedgerCustomer(null);
+                  onNavigate('customer-khata', cid);
+                }}
+                className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center gap-1.5"
+              >
+                <BookOpenCheck className="w-4 h-4" />
+                <span>Open Customer Khata</span>
+              </button>
               <button
                 type="button"
                 onClick={() => handleCreateBillForCustomer(ledgerCustomer.customer)}

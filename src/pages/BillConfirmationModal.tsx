@@ -33,8 +33,7 @@ interface BillConfirmationModalProps {
     customer_name: string;
     customer_phone: string;
     customer_address?: string;
-    customer_taluko?: string;
-    customer_district?: string;
+    customer_village?: string;
     customer_state?: string;
     items: BillItemInput[];
     labor_items?: LaborChargeItem[];
@@ -42,10 +41,13 @@ interface BillConfirmationModalProps {
     discount_amount?: number;
     subtotal: number;
     total_amount: number;
-    payment_status: 'Pending' | 'Partial Paid' | 'Full Paid';
+    payment_status: 'Pending' | 'Partial Paid' | 'Full Paid' | 'Khata';
     paid_amount: number;
     pending_amount: number;
     payment_mode: string;
+    khata_number?: string;
+    khata_balance_before?: number;
+    khata_balance_after?: number;
     reminder_type: string;
     reminder_date?: string | null;
     reminder_time?: string | null;
@@ -139,7 +141,7 @@ export const BillConfirmationModal: React.FC<BillConfirmationModalProps> = ({
                 Phone: {billData.customer_phone || '-'}
               </div>
               <div className="text-[11px] text-slate-400 mt-0.5 line-clamp-2">
-                {[billData.customer_address, billData.customer_taluko, billData.customer_district, billData.customer_state]
+                {[billData.customer_address, billData.customer_village, billData.customer_state]
                   .filter(Boolean)
                   .join(', ')}
               </div>
@@ -241,31 +243,60 @@ export const BillConfirmationModal: React.FC<BillConfirmationModalProps> = ({
 
             <div className="flex justify-between items-center text-xs pt-2 border-t border-slate-800">
               <span className="text-slate-400">Payment Status:</span>
-              <span className={`px-2 py-0.5 rounded font-bold text-xs ${billData.payment_status === 'Full Paid'
-                  ? 'bg-emerald-500/20 text-emerald-300'
-                  : billData.payment_status === 'Partial Paid'
-                    ? 'bg-amber-500/20 text-amber-300'
-                    : 'bg-rose-500/20 text-rose-300'
+              <span className={`px-2 py-0.5 rounded font-bold text-xs ${billData.payment_status === 'Khata'
+                  ? 'bg-indigo-500/20 text-indigo-300'
+                  : billData.payment_status === 'Full Paid'
+                    ? 'bg-emerald-500/20 text-emerald-300'
+                    : billData.payment_status === 'Partial Paid'
+                      ? 'bg-amber-500/20 text-amber-300'
+                      : 'bg-rose-500/20 text-rose-300'
                 }`}>
-                {billData.payment_status}
+                {billData.payment_status === 'Khata'
+                  ? `Pay from Khata (${billData.khata_number || 'Khata'})`
+                  : billData.payment_status}
               </span>
             </div>
 
-            <div className="flex justify-between items-center text-xs">
-              <span className="text-emerald-400 font-medium">
-                Paid Amount Received ({billData.payment_mode}):
-              </span>
-              <span className="font-bold text-emerald-300">
-                ₹{billData.paid_amount.toLocaleString('en-IN')}
-              </span>
-            </div>
+            {billData.payment_status === 'Khata' ? (
+              <>
+                <div className="flex justify-between items-center text-xs">
+                  <span className="text-slate-400 font-medium">Current Khata Balance:</span>
+                  <span className={`font-bold ${(billData.khata_balance_before ?? 0) >= 0 ? 'text-emerald-300' : 'text-rose-400'}`}>
+                    {(billData.khata_balance_before ?? 0) < 0 ? '-' : ''}₹
+                    {Math.abs(billData.khata_balance_before ?? 0).toLocaleString('en-IN')}
+                  </span>
+                </div>
+                <div className="flex justify-between items-center text-xs">
+                  <span className="text-indigo-300 font-medium">Paid From Khata:</span>
+                  <span className="font-bold text-indigo-300">₹{billData.total_amount.toLocaleString('en-IN')}</span>
+                </div>
+                <div className="flex justify-between items-center text-xs">
+                  <span className="text-slate-300 font-medium">Remaining Khata Balance After Bill:</span>
+                  <span className={`font-bold ${(billData.khata_balance_after ?? 0) >= 0 ? 'text-emerald-300' : 'text-rose-400'}`}>
+                    {(billData.khata_balance_after ?? 0) < 0 ? '-' : ''}₹
+                    {Math.abs(billData.khata_balance_after ?? 0).toLocaleString('en-IN')}
+                  </span>
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="flex justify-between items-center text-xs">
+                  <span className="text-emerald-400 font-medium">
+                    Paid Amount Received ({billData.payment_mode}):
+                  </span>
+                  <span className="font-bold text-emerald-300">
+                    ₹{billData.paid_amount.toLocaleString('en-IN')}
+                  </span>
+                </div>
 
-            <div className="flex justify-between items-center text-xs">
-              <span className="text-amber-400 font-medium">Outstanding Balance Pending:</span>
-              <span className="font-bold text-amber-300">
-                ₹{billData.pending_amount.toLocaleString('en-IN')}
-              </span>
-            </div>
+                <div className="flex justify-between items-center text-xs">
+                  <span className="text-amber-400 font-medium">Outstanding Balance Pending:</span>
+                  <span className="font-bold text-amber-300">
+                    ₹{billData.pending_amount.toLocaleString('en-IN')}
+                  </span>
+                </div>
+              </>
+            )}
 
             {billData.notes && (
               <div className="pt-2 border-t border-slate-800 text-[11px] text-slate-400">

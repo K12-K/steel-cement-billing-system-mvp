@@ -182,7 +182,7 @@ paymentsRouter.get('/pending', (req: AuthRequest, res: Response) => {
       b.customer_name.toLowerCase().includes(term) ||
       (b.customer_account_number && b.customer_account_number.toLowerCase().includes(term)) ||
       b.customer_phone.toLowerCase().includes(term) ||
-      b.customer_district.toLowerCase().includes(term)
+      (b.customer_village && b.customer_village.toLowerCase().includes(term))
     );
   }
 

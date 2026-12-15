@@ -9,6 +9,7 @@ import { paymentsRouter } from './server/payments';
 import { dashboardRouter } from './server/dashboard';
 import { settingsRouter } from './server/settings';
 import { rozmelRouter } from './server/rozmel';
+import { khatasRouter } from './server/khatas';
 import { getDatabase } from './server/db';
 
 // Pre-initialize and seed DB if empty
@@ -35,6 +36,7 @@ async function startServer() {
   app.use('/api/dashboard', requireAuth, dashboardRouter);
   app.use('/api/settings', requireAuth, settingsRouter);
   app.use('/api/rozmel', requireAuth, rozmelRouter);
+  app.use('/api/khatas', requireAuth, khatasRouter);
 
   // Dev vs Production static handling
   if (!isProd) {

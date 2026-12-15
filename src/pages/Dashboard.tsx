@@ -14,7 +14,9 @@ import {
   AlertTriangle,
   RefreshCw,
   Plus,
-  Receipt
+  Receipt,
+  BookOpenCheck,
+  Search
 } from 'lucide-react';
 import { DashboardStats, Bill, ProductVariant } from '../types';
 import { api } from '../services/api';
@@ -32,6 +34,8 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
   const [loading, setLoading] = useState<boolean>(true);
   const [selectedBillForPayment, setSelectedBillForPayment] = useState<Bill | null>(null);
   const [selectedVariantForStock, setSelectedVariantForStock] = useState<{ variant: ProductVariant; productName: string } | null>(null);
+  const [khataTab, setKhataTab] = useState<'negative' | 'all'>('negative');
+  const [khataSearch, setKhataSearch] = useState<string>('');
 
   const fetchStats = useCallback(async () => {
     try {
@@ -67,6 +71,19 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
   const lowStockVariants = data?.low_stock_variants || [];
   const monthlyData = data?.monthly_data || [];
   const paymentDist = data?.payment_distribution || [];
+  const khataOverview = data?.khata_overview;
+  const activeKhatas = khataOverview?.active_khatas || [];
+  const negativeKhatas = activeKhatas.filter(k => k.remaining_amount < 0);
+  const displayedKhatas = (khataTab === 'negative' ? negativeKhatas : activeKhatas).filter(k => {
+    const q = khataSearch.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      k.customer_name.toLowerCase().includes(q) ||
+      k.khata_number.toLowerCase().includes(q) ||
+      (k.customer_account_number || '').toLowerCase().includes(q) ||
+      (k.customer_village || '').toLowerCase().includes(q)
+    );
+  });
 
   return (
     <div className="space-y-6 pb-12">
@@ -325,6 +342,234 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
             </span>
           </div>
         </div>
+      </div>
+
+      {/* Customer Khata Status & Minus (-) Balance Ledger */}
+      <div className="p-5 bg-slate-900 border border-slate-800 rounded-2xl shadow-xl">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div>
+            <h3 className="text-sm font-bold text-white flex items-center gap-2">
+              <BookOpenCheck className="w-4 h-4 text-amber-400" />
+              <span>Customer Khata Status &amp; Minus (-) Balances</span>
+            </h3>
+            <p className="text-xs text-slate-400 mt-0.5">
+              Track customers whose Khata is overdrawn in minus alongside active advance accounts
+            </p>
+          </div>
+
+          <div className="flex items-center gap-3 flex-wrap">
+            <div className="flex items-center gap-1 p-1 bg-slate-950 border border-slate-800 rounded-xl">
+              <button
+                type="button"
+                onClick={() => setKhataTab('negative')}
+                className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 ${khataTab === 'negative'
+                    ? 'bg-rose-600 text-white'
+                    : 'text-slate-400 hover:text-white'
+                  }`}
+              >
+                In Minus / Pending ({khataOverview?.negative_khatas_count ?? 0})
+              </button>
+              <button
+                type="button"
+                onClick={() => setKhataTab('all')}
+                className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 ${khataTab === 'all'
+                    ? 'bg-amber-600 text-white'
+                    : 'text-slate-400 hover:text-white'
+                  }`}
+              >
+                All Active ({khataOverview?.total_active_khatas ?? 0})
+              </button>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => onNavigate('customers')}
+              className="text-xs text-amber-400 hover:text-amber-300 font-semibold underline whitespace-nowrap shrink-0"
+            >
+              Customer Directory &rarr;
+            </button>
+          </div>
+        </div>
+
+        {/* Hairline Summary Strip */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-slate-800 border-y border-slate-800 my-4 py-3.5 gap-y-3">
+          <div className="sm:pr-4">
+            <span className="text-xs text-slate-400 block">In Minus (- Due from Party)</span>
+            <div className="text-lg font-bold text-rose-400 tabular-nums mt-0.5">
+              {(khataOverview?.total_khata_due || 0) > 0
+                ? `-₹${(khataOverview?.total_khata_due || 0).toLocaleString('en-IN')}`
+                : '₹0'}
+            </div>
+            <span className="text-[11px] text-slate-400">
+              {khataOverview?.negative_khatas_count || 0} customer{(khataOverview?.negative_khatas_count || 0) === 1 ? '' : 's'} overdrawn
+            </span>
+          </div>
+
+          <div className="pt-3 sm:pt-0 sm:px-4">
+            <span className="text-xs text-slate-400 block">Advance Credit Remaining</span>
+            <div className="text-lg font-bold text-emerald-400 tabular-nums mt-0.5">
+              ₹{(khataOverview?.total_khata_credit || 0).toLocaleString('en-IN')}
+            </div>
+            <span className="text-[11px] text-slate-400">
+              {khataOverview?.positive_khatas_count || 0} customer{(khataOverview?.positive_khatas_count || 0) === 1 ? '' : 's'} with credit balance
+            </span>
+          </div>
+
+          <div className="pt-3 sm:pt-0 sm:pl-4 flex flex-col justify-between gap-2">
+            <div className="flex items-center justify-between text-xs">
+              <span className="text-slate-400">Active Khatas:</span>
+              <span className="font-bold text-white tabular-nums">
+                {khataOverview?.total_active_khatas || 0}
+              </span>
+            </div>
+            {activeKhatas.length > 0 && (
+              <div className="relative">
+                <Search className="w-3.5 h-3.5 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  value={khataSearch}
+                  onChange={e => setKhataSearch(e.target.value)}
+                  placeholder="Filter by party, A/C #, or village..."
+                  className="w-full pl-8 pr-3 py-1.5 bg-slate-950 border border-slate-800 rounded-lg text-xs text-white placeholder-slate-500 focus:outline-hidden focus:border-amber-500"
+                />
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Khata Rows / Empty States */}
+        {activeKhatas.length === 0 ? (
+          <div className="py-8 text-center text-slate-400 text-xs space-y-2.5">
+            <BookOpenCheck className="w-8 h-8 text-slate-600 mx-auto" />
+            <p>No active customer Khatas yet. Open a customer&apos;s Khata from the directory to track advances and minus balances.</p>
+            <button
+              type="button"
+              onClick={() => onNavigate('customers')}
+              className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold transition-colors"
+            >
+              Go to Customer Directory
+            </button>
+          </div>
+        ) : khataTab === 'negative' && negativeKhatas.length === 0 ? (
+          <div className="py-8 text-center text-slate-400 text-xs space-y-2.5">
+            <CheckCircle2 className="w-8 h-8 text-emerald-400 mx-auto opacity-70" />
+            <p>No customers are currently in minus (-) Khata balance. All {activeKhatas.length} active Khata(s) are positive or settled.</p>
+            <button
+              type="button"
+              onClick={() => setKhataTab('all')}
+              className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold transition-colors"
+            >
+              View All Active Khatas ({activeKhatas.length})
+            </button>
+          </div>
+        ) : displayedKhatas.length === 0 ? (
+          <div className="py-8 text-center text-slate-400 text-xs space-y-2">
+            <p>No Khata accounts match &quot;{khataSearch}&quot;.</p>
+            <button
+              type="button"
+              onClick={() => setKhataSearch('')}
+              className="text-amber-400 hover:text-amber-300 underline font-semibold"
+            >
+              Clear Filter
+            </button>
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead>
+                <tr className="border-b border-slate-800 text-[11px] font-semibold text-slate-400">
+                  <th className="py-2.5 pr-4">Customer &amp; Khata</th>
+                  <th className="py-2.5 px-3 text-right whitespace-nowrap">Total Advance</th>
+                  <th className="py-2.5 px-3 text-right whitespace-nowrap">Used in Bills</th>
+                  <th className="py-2.5 px-3 text-right whitespace-nowrap">Current Balance</th>
+                  <th className="py-2.5 pl-3 text-right whitespace-nowrap">Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-800/60">
+                {displayedKhatas.map(k => {
+                  const isNegative = k.remaining_amount < 0;
+                  const isPositive = k.remaining_amount > 0;
+                  return (
+                    <tr key={k.id} className="hover:bg-slate-800/30 transition-colors">
+                      <td className="py-2.5 pr-4">
+                        <div className="font-semibold text-white">
+                          {k.customer_name}
+                          {k.customer_account_number && (
+                            <span className="ml-2 font-mono text-[11px] text-amber-300">
+                              A/C #{k.customer_account_number}
+                            </span>
+                          )}
+                        </div>
+                        <div className="text-[11px] text-slate-400 mt-0.5">
+                          <span className="font-mono text-slate-300">{k.khata_number}</span>
+                          <span aria-hidden="true"> · </span>
+                          <span>{k.bills_count} bill{k.bills_count === 1 ? '' : 's'}</span>
+                          {k.customer_village && (
+                            <>
+                              <span aria-hidden="true"> · </span>
+                              <span>{k.customer_village}</span>
+                            </>
+                          )}
+                          {k.customer_phone && (
+                            <>
+                              <span aria-hidden="true"> · </span>
+                              <span>{k.customer_phone}</span>
+                            </>
+                          )}
+                        </div>
+                      </td>
+
+                      <td className="py-2.5 px-3 text-right text-slate-300 tabular-nums whitespace-nowrap">
+                        ₹{k.total_advance.toLocaleString('en-IN')}
+                      </td>
+
+                      <td className="py-2.5 px-3 text-right text-slate-300 tabular-nums whitespace-nowrap">
+                        ₹{k.used_amount.toLocaleString('en-IN')}
+                      </td>
+
+                      <td className="py-2.5 px-3 text-right whitespace-nowrap tabular-nums">
+                        <div
+                          className={`font-bold ${isNegative
+                              ? 'text-rose-400'
+                              : isPositive
+                                ? 'text-emerald-400'
+                                : 'text-slate-300'
+                            }`}
+                        >
+                          {isNegative ? '-' : ''}₹{Math.abs(k.remaining_amount).toLocaleString('en-IN')}
+                        </div>
+                        <div
+                          className={`text-[10px] ${isNegative
+                              ? 'text-rose-300'
+                              : isPositive
+                                ? 'text-emerald-300/80'
+                                : 'text-slate-400'
+                            }`}
+                        >
+                          {isNegative
+                            ? 'In Minus (Due)'
+                            : isPositive
+                              ? 'Credit Available'
+                              : 'Settled'}
+                        </div>
+                      </td>
+
+                      <td className="py-2.5 pl-3 text-right whitespace-nowrap">
+                        <button
+                          type="button"
+                          onClick={() => onNavigate('customer-khata', k.customer_id)}
+                          className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-300 hover:text-white text-[11px] font-semibold transition-colors whitespace-nowrap shrink-0"
+                        >
+                          Open Khata &rarr;
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
 
       {/* Grid: Top Pending Payments & Recent Bills */}
