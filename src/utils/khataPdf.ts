@@ -107,11 +107,8 @@ export function generateKhataStatementPdf(
   // 3. Customer & Financial Summary Box
   const leftW = contentWidth * 0.54;
   const rightW = contentWidth * 0.46;
-  const custAddr = toPdfSafeText(
-    [customer?.address, customer?.village, customer?.state].filter(Boolean).join(', '),
-    '-'
-  );
-  const addrLines = pdf.splitTextToSize(`Address: ${custAddr}`, leftW - 6);
+  const custVillage = toPdfSafeText(customer?.village, '-');
+  const addrLines = pdf.splitTextToSize(`Village: ${custVillage}`, leftW - 6);
   const boxH = Math.max(32, 20 + addrLines.length * 3.8);
 
   pdf.setDrawColor(148, 163, 184);

@@ -412,11 +412,10 @@ export const Rozmel: React.FC = () => {
                 setDateFilterMode('single');
                 setSingleDate(getTodayDateString());
               }}
-              className={`px-3 py-2 rounded-xl text-xs font-semibold border transition-colors ${
-                dateFilterMode === 'single' && singleDate === getTodayDateString()
-                  ? 'bg-amber-500/20 border-amber-500/50 text-amber-300'
-                  : 'bg-slate-950 border-slate-800 text-slate-300 hover:bg-slate-800'
-              }`}
+              className={`px-3 py-2 rounded-xl text-xs font-semibold border transition-colors ${dateFilterMode === 'single' && singleDate === getTodayDateString()
+                ? 'bg-amber-500/20 border-amber-500/50 text-amber-300'
+                : 'bg-slate-950 border-slate-800 text-slate-300 hover:bg-slate-800'
+                }`}
             >
               Today
             </button>
@@ -449,11 +448,10 @@ export const Rozmel: React.FC = () => {
             <span className="text-rose-400 font-semibold">
               Filtered Out: -₹{summary.filtered_out.toLocaleString('en-IN')}
             </span>
-            <span className={`font-bold px-2.5 py-0.5 rounded-lg border ${
-              summary.filtered_net >= 0
-                ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
-                : 'bg-rose-500/10 border-rose-500/30 text-rose-300'
-            }`}>
+            <span className={`font-bold px-2.5 py-0.5 rounded-lg border ${summary.filtered_net >= 0
+              ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
+              : 'bg-rose-500/10 border-rose-500/30 text-rose-300'
+              }`}>
               Period Net: {summary.filtered_net >= 0 ? '+' : '-'}₹{Math.abs(summary.filtered_net).toLocaleString('en-IN')}
             </span>
           </div>
@@ -480,11 +478,10 @@ export const Rozmel: React.FC = () => {
                       setSingleDate(day.date);
                     }
                   }}
-                  className={`text-left p-3.5 rounded-xl border transition-all ${
-                    isSelected
-                      ? 'bg-amber-500/15 border-amber-500/60 shadow-md'
-                      : 'bg-slate-900 border-slate-800 hover:border-slate-700'
-                  }`}
+                  className={`text-left p-3.5 rounded-xl border transition-all ${isSelected
+                    ? 'bg-amber-500/15 border-amber-500/60 shadow-md'
+                    : 'bg-slate-900 border-slate-800 hover:border-slate-700'
+                    }`}
                 >
                   <div className="flex items-center justify-between mb-1.5">
                     <span className="text-xs font-bold text-white flex items-center gap-1.5">
@@ -499,9 +496,8 @@ export const Rozmel: React.FC = () => {
                     <span className="text-emerald-400 font-medium">In: ₹{day.cash_in.toLocaleString('en-IN')}</span>
                     <span className="text-rose-400 font-medium">Out: ₹{day.cash_out.toLocaleString('en-IN')}</span>
                   </div>
-                  <div className={`mt-1 pt-1 border-t border-slate-800/80 text-xs font-bold flex justify-between ${
-                    day.net >= 0 ? 'text-emerald-300' : 'text-rose-300'
-                  }`}>
+                  <div className={`mt-1 pt-1 border-t border-slate-800/80 text-xs font-bold flex justify-between ${day.net >= 0 ? 'text-emerald-300' : 'text-rose-300'
+                    }`}>
                     <span className="text-slate-400 font-normal">Day Net:</span>
                     <span>{day.net >= 0 ? '+' : '-'}₹{Math.abs(day.net).toLocaleString('en-IN')}</span>
                   </div>
@@ -659,11 +655,10 @@ export const Rozmel: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setEntryType('in')}
-                    className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border text-xs font-bold transition-all ${
-                      entryType === 'in'
-                        ? 'bg-emerald-600/20 border-emerald-500 text-emerald-300 shadow-sm'
-                        : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-200'
-                    }`}
+                    className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border text-xs font-bold transition-all ${entryType === 'in'
+                      ? 'bg-emerald-600/20 border-emerald-500 text-emerald-300 shadow-sm'
+                      : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-200'
+                      }`}
                   >
                     <ArrowDownLeft className="w-4 h-4" />
                     <span>Cash In (Jama)</span>
@@ -671,11 +666,10 @@ export const Rozmel: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setEntryType('out')}
-                    className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border text-xs font-bold transition-all ${
-                      entryType === 'out'
-                        ? 'bg-rose-600/20 border-rose-500 text-rose-300 shadow-sm'
-                        : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-200'
-                    }`}
+                    className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border text-xs font-bold transition-all ${entryType === 'out'
+                      ? 'bg-rose-600/20 border-rose-500 text-rose-300 shadow-sm'
+                      : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-200'
+                      }`}
                   >
                     <ArrowUpRight className="w-4 h-4" />
                     <span>Cash Out (Udhar)</span>
@@ -787,11 +781,10 @@ export const Rozmel: React.FC = () => {
                 <button
                   type="submit"
                   disabled={submitting}
-                  className={`flex items-center gap-1.5 px-5 py-2 rounded-xl text-white text-xs font-bold shadow-lg transition-all disabled:opacity-50 ${
-                    entryType === 'in'
-                      ? 'bg-emerald-600 hover:bg-emerald-500'
-                      : 'bg-rose-600 hover:bg-rose-500'
-                  }`}
+                  className={`flex items-center gap-1.5 px-5 py-2 rounded-xl text-white text-xs font-bold shadow-lg transition-all disabled:opacity-50 ${entryType === 'in'
+                    ? 'bg-emerald-600 hover:bg-emerald-500'
+                    : 'bg-rose-600 hover:bg-rose-500'
+                    }`}
                 >
                   <CheckCircle2 className="w-4 h-4" />
                   <span>{submitting ? 'Saving...' : editingEntry ? 'Update Entry' : 'Save Cash Entry'}</span>

@@ -147,11 +147,10 @@ export const api = {
 
   // Customers
   customers: {
-    list: (params?: { search?: string; village?: string; state?: string }) => {
+    list: (params?: { search?: string; village?: string }) => {
       const q = new URLSearchParams();
       if (params?.search) q.set('search', params?.search);
       if (params?.village) q.set('village', params?.village);
-      if (params?.state) q.set('state', params?.state);
       return request<{ success: boolean; customers: Customer[] }>(`/api/customers?${q.toString()}`);
     },
 

@@ -183,9 +183,7 @@ billsRouter.post('/', (req: AuthRequest, res: Response) => {
     customer_account_number,
     customer_name,
     customer_phone,
-    customer_address,
     customer_village,
-    customer_state,
     save_as_new_customer,
     bill_number,
     bill_date,
@@ -259,9 +257,7 @@ billsRouter.post('/', (req: AuthRequest, res: Response) => {
         account_number: cleanAccountNum || undefined,
         name: resolvedName,
         phone: resolvedPhone,
-        address: customer_address ? customer_address.trim() : '',
         village: customer_village ? customer_village.trim() : '',
-        state: customer_state ? customer_state.trim() : '',
         created_at: now,
         updated_at: now,
         deleted_at: null,
@@ -430,9 +426,7 @@ billsRouter.post('/', (req: AuthRequest, res: Response) => {
     });
   }
 
-  const finalAddress = linkedCustomer && !customer_address ? linkedCustomer.address : (customer_address ? customer_address.trim() : '');
   const finalVillage = linkedCustomer && !customer_village ? linkedCustomer.village : (customer_village ? customer_village.trim() : '');
-  const finalState = linkedCustomer && !customer_state ? linkedCustomer.state : (customer_state ? customer_state.trim() : '');
 
   const newBill: Bill = {
     id: billId,
@@ -441,9 +435,7 @@ billsRouter.post('/', (req: AuthRequest, res: Response) => {
     customer_account_number: resolvedAccountNum,
     customer_name: resolvedName,
     customer_phone: resolvedPhone,
-    customer_address: finalAddress,
     customer_village: finalVillage,
-    customer_state: finalState,
     bill_date: billDateClean,
     subtotal,
     labor_items: laborResult.items,
@@ -547,9 +539,7 @@ billsRouter.put('/:id', (req: AuthRequest, res: Response) => {
     customer_account_number,
     customer_name,
     customer_phone,
-    customer_address,
     customer_village,
-    customer_state,
     bill_date,
     items,
     labor_items,
@@ -785,9 +775,7 @@ billsRouter.put('/:id', (req: AuthRequest, res: Response) => {
         bill.customer_id = matchedCust.id;
         bill.customer_name = matchedCust.name;
         bill.customer_phone = matchedCust.phone;
-        bill.customer_address = matchedCust.address || '';
         bill.customer_village = matchedCust.village || '';
-        bill.customer_state = matchedCust.state || '';
         // Sync existing payment records for this bill to the linked party
         for (const p of db.payments) {
           if (p.bill_id === bill.id) {
@@ -801,9 +789,7 @@ billsRouter.put('/:id', (req: AuthRequest, res: Response) => {
 
   if (customer_name) bill.customer_name = customer_name.trim();
   if (customer_phone !== undefined) bill.customer_phone = customer_phone.trim();
-  if (customer_address !== undefined) bill.customer_address = customer_address.trim();
   if (customer_village !== undefined) bill.customer_village = customer_village.trim();
-  if (customer_state !== undefined) bill.customer_state = customer_state.trim();
   if (bill_date) bill.bill_date = bill_date;
   if (notes !== undefined) bill.notes = notes.trim();
 

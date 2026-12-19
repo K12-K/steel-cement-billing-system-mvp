@@ -396,10 +396,10 @@ export const Bills: React.FC<BillsProps> = ({ onNavigate }) => {
                         </div>
                       ) : (
                         <span className={`px-2 py-0.5 rounded text-[10px] font-semibold ${bill.payment_status === 'Full Paid'
-                            ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
-                            : bill.payment_status === 'Partial Paid'
-                              ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
-                              : 'bg-rose-500/20 text-rose-300 border border-rose-500/30'
+                          ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
+                          : bill.payment_status === 'Partial Paid'
+                            ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
+                            : 'bg-rose-500/20 text-rose-300 border border-rose-500/30'
                           }`}>
                           {bill.payment_status}
                         </span>

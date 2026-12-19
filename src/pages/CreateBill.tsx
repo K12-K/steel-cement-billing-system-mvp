@@ -63,9 +63,7 @@ export const CreateBill: React.FC<CreateBillProps> = ({ onNavigate, initialCusto
   const [customerAccountNumber, setCustomerAccountNumber] = useState<string>('');
   const [customerName, setCustomerName] = useState<string>('');
   const [customerPhone, setCustomerPhone] = useState<string>('');
-  const [customerAddress, setCustomerAddress] = useState<string>('');
   const [customerVillage, setCustomerVillage] = useState<string>('');
-  const [customerState, setCustomerState] = useState<string>('Gujarat');
   const [saveCustomer, setSaveCustomer] = useState<boolean>(true);
 
   // Customer dropdown search
@@ -155,9 +153,7 @@ export const CreateBill: React.FC<CreateBillProps> = ({ onNavigate, initialCusto
     setCustomerAccountNumber(c.account_number || '');
     setCustomerName(c.name);
     setCustomerPhone(c.phone || '');
-    setCustomerAddress(c.address || '');
     setCustomerVillage(c.village || '');
-    setCustomerState(c.state || 'Gujarat');
     if (c.active_khata) {
       setActiveKhata(c.active_khata);
       setPaymentStatus('Khata');
@@ -288,9 +284,7 @@ export const CreateBill: React.FC<CreateBillProps> = ({ onNavigate, initialCusto
     setCustomerAccountNumber('');
     setCustomerName('');
     setCustomerPhone('');
-    setCustomerAddress('');
     setCustomerVillage('');
-    setCustomerState('Gujarat');
   };
 
   // Pre-fill item rows with pre-decided Khata stocks & fixed rates
@@ -567,9 +561,7 @@ export const CreateBill: React.FC<CreateBillProps> = ({ onNavigate, initialCusto
         customer_account_number: customerAccountNumber.trim() || undefined,
         customer_name: customerName.trim(),
         customer_phone: customerPhone.trim(),
-        customer_address: customerAddress.trim(),
         customer_village: customerVillage.trim(),
-        customer_state: customerState.trim(),
         save_as_new_customer: !selectedCustomerId && saveCustomer,
         items: items.map(it => {
           const prod = products.find(p => p.id === it.productId);
@@ -672,7 +664,7 @@ export const CreateBill: React.FC<CreateBillProps> = ({ onNavigate, initialCusto
             <div className="flex items-center gap-2">
               <User className="w-4 h-4 text-amber-400" />
               <h3 className="text-sm font-bold text-white uppercase tracking-wider">
-                1. Party Account &amp; Site Details
+                1. Party Account &amp; Customer Details
               </h3>
             </div>
 
@@ -847,45 +839,17 @@ export const CreateBill: React.FC<CreateBillProps> = ({ onNavigate, initialCusto
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
-            <div className="sm:col-span-2">
-              <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
-                Site / Delivery Address
-              </label>
-              <input
-                type="text"
-                value={customerAddress}
-                onChange={(e) => setCustomerAddress(e.target.value)}
-                placeholder="Plot no, Construction site location"
-                className="w-full px-3.5 py-2 bg-slate-950/80 border border-slate-700/80 rounded-xl text-sm text-white placeholder-slate-500 focus:outline-hidden focus:border-amber-500"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
-                Village
-              </label>
-              <input
-                type="text"
-                value={customerVillage}
-                onChange={(e) => setCustomerVillage(e.target.value)}
-                placeholder="e.g. Daskroi"
-                className="w-full px-3.5 py-2 bg-slate-950/80 border border-slate-700/80 rounded-xl text-sm text-white placeholder-slate-500 focus:outline-hidden focus:border-amber-500"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
-                State
-              </label>
-              <input
-                type="text"
-                value={customerState}
-                onChange={(e) => setCustomerState(e.target.value)}
-                placeholder="Gujarat"
-                className="w-full px-3.5 py-2 bg-slate-950/80 border border-slate-700/80 rounded-xl text-sm text-white placeholder-slate-500 focus:outline-hidden focus:border-amber-500"
-              />
-            </div>
+          <div className="max-w-sm">
+            <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
+              Village
+            </label>
+            <input
+              type="text"
+              value={customerVillage}
+              onChange={(e) => setCustomerVillage(e.target.value)}
+              placeholder="e.g. Daskroi"
+              className="w-full px-3.5 py-2 bg-slate-950/80 border border-slate-700/80 rounded-xl text-sm text-white placeholder-slate-500 focus:outline-hidden focus:border-amber-500"
+            />
           </div>
 
           {!selectedCustomerId && (
@@ -982,8 +946,8 @@ export const CreateBill: React.FC<CreateBillProps> = ({ onNavigate, initialCusto
                 <div
                   key={idx}
                   className={`p-3.5 rounded-xl border transition-all ${isOverStock
-                      ? 'bg-rose-950/20 border-rose-500/40'
-                      : 'bg-slate-950/70 border-slate-800'
+                    ? 'bg-rose-950/20 border-rose-500/40'
+                    : 'bg-slate-950/70 border-slate-800'
                     }`}
                 >
                   <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-center">
@@ -1038,8 +1002,8 @@ export const CreateBill: React.FC<CreateBillProps> = ({ onNavigate, initialCusto
                         value={item.quantity}
                         onChange={(e) => handleQtyChange(idx, e.target.value)}
                         className={`w-full px-2.5 py-2 bg-slate-900 border rounded-xl text-xs font-bold text-white focus:outline-hidden ${isOverStock
-                            ? 'border-rose-500 focus:border-rose-400'
-                            : 'border-slate-700 focus:border-amber-500'
+                          ? 'border-rose-500 focus:border-rose-400'
+                          : 'border-slate-700 focus:border-amber-500'
                           }`}
                         required
                       />
@@ -1536,9 +1500,7 @@ export const CreateBill: React.FC<CreateBillProps> = ({ onNavigate, initialCusto
             customer_account_number: customerAccountNumber.trim() || undefined,
             customer_name: customerName,
             customer_phone: customerPhone,
-            customer_address: customerAddress,
             customer_village: customerVillage,
-            customer_state: customerState,
             items: items.map(it => {
               const prod = products.find(p => p.id === it.productId);
               const v = prod?.variants.find(varItem => varItem.id === it.variantId);

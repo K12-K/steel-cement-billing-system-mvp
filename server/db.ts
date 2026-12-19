@@ -54,9 +54,7 @@ export interface Customer {
   account_number?: string;
   name: string;
   phone: string;
-  address: string;
   village: string;
-  state: string;
   gst_number?: string;
   created_at: string;
   updated_at: string;
@@ -91,9 +89,7 @@ export interface Bill {
   customer_account_number?: string;
   customer_name: string;
   customer_phone: string;
-  customer_address: string;
   customer_village: string;
-  customer_state: string;
   bill_date: string;
   subtotal: number;
   labor_items?: LaborChargeItem[];
@@ -547,9 +543,7 @@ function getInitialData(): DatabaseSchema {
       account_number: '101',
       name: 'Ramesh Patel (Patel Developers)',
       phone: '9825123456',
-      address: 'Plot 42, Shivalik High Street, Near Science City',
       village: 'Daskroi',
-      state: 'Gujarat',
       gst_number: '24AABCP1234E1Z4',
       created_at: now,
       updated_at: now,
@@ -560,9 +554,7 @@ function getInitialData(): DatabaseSchema {
       account_number: '102',
       name: 'Vikram Singh Shekhawat',
       phone: '9414098765',
-      address: 'Near Old Bus Stand, Village Road',
       village: 'Kotputli',
-      state: 'Rajasthan',
       gst_number: '',
       created_at: now,
       updated_at: now,
@@ -573,9 +565,7 @@ function getInitialData(): DatabaseSchema {
       account_number: '103',
       name: 'Kailash Choudhary (KK Infra)',
       phone: '9893011223',
-      address: 'Sector 3, Industrial Area',
       village: 'Huzur',
-      state: 'Madhya Pradesh',
       gst_number: '23AACCK5566L1ZP',
       created_at: now,
       updated_at: now,
@@ -586,9 +576,7 @@ function getInitialData(): DatabaseSchema {
       account_number: '104',
       name: 'Mahesh Contractor',
       phone: '9726488990',
-      address: 'Khodiyar Chowk, Main Market',
       village: 'Sanand',
-      state: 'Gujarat',
       created_at: now,
       updated_at: now,
       deleted_at: null,
@@ -602,9 +590,7 @@ function getInitialData(): DatabaseSchema {
       customer_id: 'cust_1',
       customer_name: 'Ramesh Patel (Patel Developers)',
       customer_phone: '9825123456',
-      customer_address: 'Plot 42, Shivalik High Street, Near Science City',
       customer_village: 'Daskroi',
-      customer_state: 'Gujarat',
       bill_date: '2026-09-20',
       subtotal: 104500,
       total_amount: 104500,
@@ -626,9 +612,7 @@ function getInitialData(): DatabaseSchema {
       customer_id: 'cust_2',
       customer_name: 'Vikram Singh Shekhawat',
       customer_phone: '9414098765',
-      customer_address: 'Near Old Bus Stand, Village Road',
       customer_village: 'Kotputli',
-      customer_state: 'Rajasthan',
       bill_date: '2026-09-25',
       subtotal: 52400,
       total_amount: 52400,
@@ -650,9 +634,7 @@ function getInitialData(): DatabaseSchema {
       customer_id: 'cust_3',
       customer_name: 'Kailash Choudhary (KK Infra)',
       customer_phone: '9893011223',
-      customer_address: 'Sector 3, Industrial Area',
       customer_village: 'Huzur',
-      customer_state: 'Madhya Pradesh',
       bill_date: '2026-09-28',
       subtotal: 78000,
       total_amount: 78000,
@@ -939,20 +921,22 @@ export function getDatabase(): DatabaseSchema {
             changed = true;
           }
         }
-        // Migrate customers from taluko/district to village
+        // Migrate customers from taluko/district to village & strip removed address/state fields
         for (const c of dbInstance.customers || []) {
           const raw = c as any;
           if (raw.village === undefined) {
             raw.village = raw.taluko || raw.district || '';
             changed = true;
           }
-          if ('taluko' in raw || 'district' in raw) {
+          if ('taluko' in raw || 'district' in raw || 'address' in raw || 'state' in raw) {
             delete raw.taluko;
             delete raw.district;
+            delete raw.address;
+            delete raw.state;
             changed = true;
           }
         }
-        // Backfill customer_account_number & migrate village on existing bills
+        // Backfill customer_account_number, migrate village & strip removed customer address/state on existing bills
         for (const b of dbInstance.bills || []) {
           const rawB = b as any;
           if (b.customer_account_number === undefined) {
@@ -966,9 +950,16 @@ export function getDatabase(): DatabaseSchema {
             rawB.customer_village = rawB.customer_taluko || rawB.customer_district || '';
             changed = true;
           }
-          if ('customer_taluko' in rawB || 'customer_district' in rawB) {
+          if (
+            'customer_taluko' in rawB ||
+            'customer_district' in rawB ||
+            'customer_address' in rawB ||
+            'customer_state' in rawB
+          ) {
             delete rawB.customer_taluko;
             delete rawB.customer_district;
+            delete rawB.customer_address;
+            delete rawB.customer_state;
             changed = true;
           }
         }

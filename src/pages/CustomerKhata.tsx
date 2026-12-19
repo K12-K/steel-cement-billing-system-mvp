@@ -450,7 +450,7 @@ export const CustomerKhata: React.FC<CustomerKhataProps> = ({ customerId, onNavi
               )}
             </div>
             <p className="text-xs text-slate-400 mt-1">
-              Phone: {customer.phone || '-'} • {[customer.address, customer.village, customer.state].filter(Boolean).join(', ') || 'No address'}
+              Phone: {customer.phone || '-'} • Village: {customer.village || '-'}
             </p>
           </div>
         </div>

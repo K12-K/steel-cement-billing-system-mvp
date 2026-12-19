@@ -16,13 +16,7 @@ export const InvoiceDocument = forwardRef<HTMLDivElement, InvoiceDocumentProps>(
     const headerTitle = settings?.bill_header_title?.trim() || 'CASH MEMO';
     const companyName = settings?.company_name || 'Bhawani Steel & Cement Traders';
 
-    const fullAddress = [
-      bill.customer_address,
-      bill.customer_village,
-      bill.customer_state,
-    ]
-      .filter(Boolean)
-      .join(', ');
+    const customerVillage = bill.customer_village?.trim() || '-';
 
     const firmAddress = [settings?.address, settings?.city, settings?.state]
       .filter(Boolean)
@@ -48,6 +42,16 @@ export const InvoiceDocument = forwardRef<HTMLDivElement, InvoiceDocumentProps>(
           : [];
 
     const amountInWords = numberToIndianRupeesWords(bill.total_amount);
+
+    const showPaymentTrail =
+      bill.payment_status === 'Partial Paid' &&
+      bill.payment_source !== 'khata' &&
+      (bill.payments || []).length > 0;
+    const paymentTrail = showPaymentTrail
+      ? [...(bill.payments || [])].sort(
+        (a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
+      )
+      : [];
 
     return (
       <div
@@ -104,12 +108,12 @@ export const InvoiceDocument = forwardRef<HTMLDivElement, InvoiceDocumentProps>(
               <span className="text-[11px] font-semibold text-slate-600 sm:hidden">Status:</span>
               <span
                 className={`inline-block font-bold uppercase px-2 py-0.5 rounded text-[10px] border ${bill.payment_source === 'khata'
-                    ? 'bg-indigo-50 text-indigo-800 border-indigo-300'
-                    : bill.payment_status === 'Full Paid'
-                      ? 'bg-emerald-50 text-emerald-800 border-emerald-300'
-                      : bill.payment_status === 'Partial Paid'
-                        ? 'bg-amber-50 text-amber-800 border-amber-300'
-                        : 'bg-rose-50 text-rose-800 border-rose-300'
+                  ? 'bg-indigo-50 text-indigo-800 border-indigo-300'
+                  : bill.payment_status === 'Full Paid'
+                    ? 'bg-emerald-50 text-emerald-800 border-emerald-300'
+                    : bill.payment_status === 'Partial Paid'
+                      ? 'bg-amber-50 text-amber-800 border-amber-300'
+                      : 'bg-rose-50 text-rose-800 border-rose-300'
                   }`}
               >
                 {bill.payment_source === 'khata'
@@ -131,10 +135,10 @@ export const InvoiceDocument = forwardRef<HTMLDivElement, InvoiceDocumentProps>(
             </div>
           </div>
 
-          {/* Row 3: Address */}
+          {/* Row 3: Village */}
           <div className="px-3 py-2 flex items-start gap-2">
-            <span className="font-bold text-slate-700 shrink-0">Address:</span>
-            <span className="text-slate-800 break-words">{fullAddress || '-'}</span>
+            <span className="font-bold text-slate-700 shrink-0">Village:</span>
+            <span className="text-slate-800 break-words">{customerVillage}</span>
           </div>
 
           {/* Optional Reminder / Remark Row (when present) */}
@@ -332,6 +336,78 @@ export const InvoiceDocument = forwardRef<HTMLDivElement, InvoiceDocumentProps>(
             </div>
           </div>
         </div>
+
+        {/* Payment Receipts Audit Trail (STRICTLY Partial Paid non-Khata bills only) */}
+        {showPaymentTrail && (
+          <div className="mb-4 border border-slate-400">
+            <div className="bg-[#1e3a5f] text-white px-3 py-1.5 flex flex-wrap items-center justify-between gap-2">
+              <span className="text-[11px] font-bold uppercase tracking-wider">
+                Payment Receipts Audit Trail ({paymentTrail.length})
+              </span>
+              <span className="text-[10px] font-semibold text-amber-200 uppercase tracking-wide">
+                Partial Payment Record
+              </span>
+            </div>
+            <div className="overflow-x-auto print:overflow-visible">
+              <table className="min-w-[560px] w-full text-left text-[11px] border-collapse">
+                <thead>
+                  <tr className="bg-slate-100 text-slate-800 text-[10px] font-bold uppercase tracking-wider border-b border-slate-400">
+                    <th className="py-1.5 px-2 w-9 text-center border-r border-slate-300">Sr.</th>
+                    <th className="py-1.5 px-2.5 w-24 border-r border-slate-300 whitespace-nowrap">Date</th>
+                    <th className="py-1.5 px-2.5 w-32 border-r border-slate-300 whitespace-nowrap">Payment Mode</th>
+                    <th className="py-1.5 px-2.5 border-r border-slate-300">Ref. / Note</th>
+                    <th className="py-1.5 px-2.5 w-24 text-right border-r border-slate-300 whitespace-nowrap">Prev. Paid</th>
+                    <th className="py-1.5 px-2.5 w-26 text-right border-r border-slate-300 whitespace-nowrap">Amount Paid</th>
+                    <th className="py-1.5 px-2.5 w-28 text-right whitespace-nowrap">Remaining Bal.</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {paymentTrail.map((p, idx) => (
+                    <tr
+                      key={p.id}
+                      className={`border-b border-slate-300 ${idx % 2 === 1 ? 'bg-slate-50/90' : 'bg-white'}`}
+                    >
+                      <td className="py-1.5 px-2 text-center font-semibold text-slate-700 border-r border-slate-300">
+                        {idx + 1}
+                      </td>
+                      <td className="py-1.5 px-2.5 font-medium text-slate-900 border-r border-slate-300 whitespace-nowrap">
+                        {p.payment_date}
+                      </td>
+                      <td className="py-1.5 px-2.5 font-semibold text-slate-900 border-r border-slate-300 whitespace-nowrap">
+                        {p.payment_mode}
+                      </td>
+                      <td className="py-1.5 px-2.5 text-slate-700 border-r border-slate-300 break-words">
+                        {[p.reference_number ? `Ref: ${p.reference_number}` : '', p.notes || '']
+                          .filter(Boolean)
+                          .join(' • ') || '-'}
+                      </td>
+                      <td className="py-1.5 px-2.5 text-right text-slate-700 border-r border-slate-300 whitespace-nowrap">
+                        {formatMoney(p.previous_paid_amount)}
+                      </td>
+                      <td className="py-1.5 px-2.5 text-right font-bold text-emerald-800 border-r border-slate-300 whitespace-nowrap">
+                        +{formatMoney(p.amount)}
+                      </td>
+                      <td className="py-1.5 px-2.5 text-right font-bold text-amber-900 whitespace-nowrap">
+                        {formatMoney(p.remaining_amount)}
+                      </td>
+                    </tr>
+                  ))}
+                  <tr className="bg-[#e0eefb] font-bold text-slate-950">
+                    <td colSpan={5} className="py-1.5 px-2.5 text-right uppercase text-[10px] tracking-wide border-r border-slate-300">
+                      Total Paid So Far / Remaining Balance:
+                    </td>
+                    <td className="py-1.5 px-2.5 text-right text-emerald-900 border-r border-slate-300 whitespace-nowrap">
+                      {formatMoney(bill.paid_amount)}
+                    </td>
+                    <td className="py-1.5 px-2.5 text-right text-amber-950 whitespace-nowrap">
+                      {formatMoney(bill.pending_amount)}
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
 
         {/* Optional Bank Details (only shown if enabled in Profile Settings) */}
         {showBank && (

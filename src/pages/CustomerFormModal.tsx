@@ -21,9 +21,7 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
   const [accountNumber, setAccountNumber] = useState<string>('');
   const [name, setName] = useState<string>('');
   const [phone, setPhone] = useState<string>('');
-  const [address, setAddress] = useState<string>('');
   const [village, setVillage] = useState<string>('');
-  const [state, setState] = useState<string>('Gujarat');
   const [gstNumber, setGstNumber] = useState<string>('');
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
@@ -33,17 +31,13 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
       setAccountNumber(customerToEdit.account_number || '');
       setName(customerToEdit.name);
       setPhone(customerToEdit.phone || '');
-      setAddress(customerToEdit.address || '');
       setVillage(customerToEdit.village || '');
-      setState(customerToEdit.state || 'Gujarat');
       setGstNumber(customerToEdit.gst_number || '');
     } else {
       setAccountNumber('');
       setName('');
       setPhone('');
-      setAddress('');
       setVillage('');
-      setState('Gujarat');
       setGstNumber('');
     }
     setError(null);
@@ -66,9 +60,7 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
         account_number: accountNumber.trim(),
         name: name.trim(),
         phone: phone.trim(),
-        address: address.trim(),
         village: village.trim(),
-        state: state.trim(),
         gst_number: gstNumber.trim(),
       };
 
@@ -182,46 +174,18 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
 
           <div>
             <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
-              Site / Billing Address
+              Village
             </label>
             <div className="relative">
-              <div className="absolute top-2.5 left-3 pointer-events-none text-slate-400">
+              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
                 <MapPin className="w-4 h-4" />
               </div>
-              <textarea
-                value={address}
-                onChange={(e) => setAddress(e.target.value)}
-                rows={2}
-                placeholder="Plot no, Street, Landmark or Construction Site Location"
-                className="w-full pl-9 pr-3.5 py-2 bg-slate-950/80 border border-slate-700/80 rounded-xl text-sm text-white placeholder-slate-500 focus:outline-hidden focus:border-amber-500"
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
-                Village
-              </label>
               <input
                 type="text"
                 value={village}
                 onChange={(e) => setVillage(e.target.value)}
                 placeholder="e.g. Daskroi"
-                className="w-full px-3 py-2 bg-slate-950/80 border border-slate-700/80 rounded-xl text-sm text-white placeholder-slate-500 focus:outline-hidden focus:border-amber-500"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
-                State
-              </label>
-              <input
-                type="text"
-                value={state}
-                onChange={(e) => setState(e.target.value)}
-                placeholder="e.g. Gujarat"
-                className="w-full px-3 py-2 bg-slate-950/80 border border-slate-700/80 rounded-xl text-sm text-white placeholder-slate-500 focus:outline-hidden focus:border-amber-500"
+                className="w-full pl-9 pr-3.5 py-2.5 bg-slate-950/80 border border-slate-700/80 rounded-xl text-sm text-white placeholder-slate-500 focus:outline-hidden focus:border-amber-500"
               />
             </div>
           </div>

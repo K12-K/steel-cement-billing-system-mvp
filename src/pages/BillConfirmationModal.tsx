@@ -32,9 +32,7 @@ interface BillConfirmationModalProps {
     customer_account_number?: string;
     customer_name: string;
     customer_phone: string;
-    customer_address?: string;
     customer_village?: string;
-    customer_state?: string;
     items: BillItemInput[];
     labor_items?: LaborChargeItem[];
     labor_charges?: number;
@@ -140,11 +138,11 @@ export const BillConfirmationModal: React.FC<BillConfirmationModalProps> = ({
               <div className="text-xs text-slate-300 mt-0.5">
                 Phone: {billData.customer_phone || '-'}
               </div>
-              <div className="text-[11px] text-slate-400 mt-0.5 line-clamp-2">
-                {[billData.customer_address, billData.customer_village, billData.customer_state]
-                  .filter(Boolean)
-                  .join(', ')}
-              </div>
+              {billData.customer_village && (
+                <div className="text-[11px] text-slate-400 mt-0.5">
+                  Village: {billData.customer_village}
+                </div>
+              )}
             </div>
           </div>
 
@@ -244,12 +242,12 @@ export const BillConfirmationModal: React.FC<BillConfirmationModalProps> = ({
             <div className="flex justify-between items-center text-xs pt-2 border-t border-slate-800">
               <span className="text-slate-400">Payment Status:</span>
               <span className={`px-2 py-0.5 rounded font-bold text-xs ${billData.payment_status === 'Khata'
-                  ? 'bg-indigo-500/20 text-indigo-300'
-                  : billData.payment_status === 'Full Paid'
-                    ? 'bg-emerald-500/20 text-emerald-300'
-                    : billData.payment_status === 'Partial Paid'
-                      ? 'bg-amber-500/20 text-amber-300'
-                      : 'bg-rose-500/20 text-rose-300'
+                ? 'bg-indigo-500/20 text-indigo-300'
+                : billData.payment_status === 'Full Paid'
+                  ? 'bg-emerald-500/20 text-emerald-300'
+                  : billData.payment_status === 'Partial Paid'
+                    ? 'bg-amber-500/20 text-amber-300'
+                    : 'bg-rose-500/20 text-rose-300'
                 }`}>
                 {billData.payment_status === 'Khata'
                   ? `Pay from Khata (${billData.khata_number || 'Khata'})`

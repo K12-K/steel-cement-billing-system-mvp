@@ -6,7 +6,7 @@ export const customersRouter = Router();
 
 // Get all non-deleted customers
 customersRouter.get('/', (req: AuthRequest, res: Response) => {
-  const { search, village, state } = req.query;
+  const { search, village } = req.query;
   const db = getDatabase();
 
   let customers = db.customers.filter(c => !c.deleted_at);
@@ -15,17 +15,12 @@ customersRouter.get('/', (req: AuthRequest, res: Response) => {
     customers = customers.filter(c => (c.village || '').toLowerCase() === village.toLowerCase());
   }
 
-  if (state && typeof state === 'string' && state !== 'All') {
-    customers = customers.filter(c => (c.state || '').toLowerCase() === state.toLowerCase());
-  }
-
   if (search && typeof search === 'string') {
     const term = search.toLowerCase().trim();
     customers = customers.filter(c => 
       c.name.toLowerCase().includes(term) ||
       (c.account_number && c.account_number.toLowerCase().includes(term)) ||
       (c.phone && c.phone.toLowerCase().includes(term)) ||
-      (c.address && c.address.toLowerCase().includes(term)) ||
       (c.village && c.village.toLowerCase().includes(term))
     );
   }
@@ -125,7 +120,7 @@ customersRouter.get('/:id', (req: AuthRequest, res: Response) => {
 
 // Create customer
 customersRouter.post('/', (req: AuthRequest, res: Response) => {
-  const { account_number, name, phone, address, village, state, gst_number } = req.body;
+  const { account_number, name, phone, village, gst_number } = req.body;
 
   if (!name || (!phone && !account_number)) {
     return res.status(400).json({
@@ -157,9 +152,7 @@ customersRouter.post('/', (req: AuthRequest, res: Response) => {
     account_number: cleanAcc || undefined,
     name: name.trim(),
     phone: phone ? phone.trim() : '',
-    address: address ? address.trim() : '',
     village: village ? village.trim() : '',
-    state: state ? state.trim() : '',
     gst_number: gst_number ? gst_number.trim() : undefined,
     created_at: now,
     updated_at: now,
@@ -179,7 +172,7 @@ customersRouter.post('/', (req: AuthRequest, res: Response) => {
 // Update customer
 customersRouter.put('/:id', (req: AuthRequest, res: Response) => {
   const { id } = req.params;
-  const { account_number, name, phone, address, village, state, gst_number } = req.body;
+  const { account_number, name, phone, village, gst_number } = req.body;
 
   const db = getDatabase();
   const customer = db.customers.find(c => c.id === id && !c.deleted_at);
@@ -211,9 +204,7 @@ customersRouter.put('/:id', (req: AuthRequest, res: Response) => {
 
   if (name) customer.name = name.trim();
   if (phone !== undefined) customer.phone = phone.trim();
-  if (address !== undefined) customer.address = address.trim();
   if (village !== undefined) customer.village = village.trim();
-  if (state !== undefined) customer.state = state.trim();
   if (gst_number !== undefined) customer.gst_number = gst_number.trim();
   customer.updated_at = new Date().toISOString();
 

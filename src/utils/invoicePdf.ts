@@ -109,14 +109,9 @@ export function generateInvoicePdfFromData(
   const col3W = contentWidth * 0.24;
   const rowH = 7.5;
 
-  const fullCustomerAddress = toPdfSafeText(
-    [bill.customer_address, bill.customer_village, bill.customer_state]
-      .filter(Boolean)
-      .join(', '),
-    '-'
-  );
-  const addressLines = pdf.splitTextToSize(fullCustomerAddress, contentWidth - 26);
-  const row3H = Math.max(7.5, addressLines.length * 4 + 3.5);
+  const customerVillageText = toPdfSafeText(bill.customer_village, '-');
+  const villageLines = pdf.splitTextToSize(customerVillageText, contentWidth - 26);
+  const row3H = Math.max(7.5, villageLines.length * 4 + 3.5);
 
   const hasExtraInfo = Boolean(bill.reminder_date || bill.notes || bill.reminder_note);
   const extraParts: string[] = [];
@@ -216,14 +211,14 @@ export function generateInvoicePdfFromData(
   pdf.setTextColor(15, 23, 42);
   pdf.text(toPdfSafeText(bill.customer_phone, '-'), nameSplitX + 21, row2Y + 5);
 
-  // Row 3 content (Address)
+  // Row 3 content (Village)
   const row3Y = row2Y + rowH;
   pdf.setFont('helvetica', 'bold');
   pdf.setTextColor(51, 65, 85);
-  pdf.text('Address:', margin + 2.5, row3Y + 5);
+  pdf.text('Village:', margin + 2.5, row3Y + 5);
   pdf.setFont('helvetica', 'normal');
   pdf.setTextColor(15, 23, 42);
-  pdf.text(addressLines, margin + 19, row3Y + 5);
+  pdf.text(villageLines, margin + 17.5, row3Y + 5);
 
   // Optional Row 4 (Reminder / Note)
   if (hasExtraInfo) {
@@ -315,7 +310,13 @@ export function generateInvoicePdfFromData(
   const summaryRowH = 7;
   const summaryBoxH = totalSummaryRows * summaryRowH;
   const footerBoxH = 28;
-  const neededBottomSpace = summaryBoxH + footerBoxH + (showBank ? 16 : 0) + 14;
+  const showPaymentTrail =
+    bill.payment_status === 'Partial Paid' &&
+    bill.payment_source !== 'khata' &&
+    (bill.payments || []).length > 0;
+  const neededBottomSpace = showPaymentTrail
+    ? summaryBoxH + 16
+    : summaryBoxH + footerBoxH + (showBank ? 16 : 0) + 14;
 
   if (calcY + neededBottomSpace > pdf.internal.pageSize.getHeight() - margin) {
     pdf.addPage();
@@ -425,6 +426,112 @@ export function generateInvoicePdfFromData(
   pdf.rect(margin, calcY, contentWidth, summaryBoxH, 'S');
 
   calcY += summaryBoxH + 5;
+
+  // --- 5B. PAYMENT RECEIPTS AUDIT TRAIL (STRICTLY Partial Paid non-Khata bills only) ---
+  if (showPaymentTrail) {
+    const paymentTrail = [...(bill.payments || [])].sort(
+      (a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
+    );
+
+    if (calcY + 30 > pdf.internal.pageSize.getHeight() - margin) {
+      pdf.addPage();
+      calcY = margin + 4;
+    }
+
+    // Navy blue title bar matching Cash Memo aesthetic
+    pdf.setFillColor(30, 58, 95);
+    pdf.rect(margin, calcY, contentWidth, 6.5, 'F');
+    pdf.setTextColor(255, 255, 255);
+    pdf.setFont('helvetica', 'bold');
+    pdf.setFontSize(8);
+    pdf.text(`PAYMENT RECEIPTS AUDIT TRAIL (${paymentTrail.length})`, margin + 2.5, calcY + 4.4);
+    pdf.setFontSize(7);
+    pdf.setTextColor(253, 230, 138);
+    pdf.text('PARTIAL PAYMENT RECORD', margin + contentWidth - 2.5, calcY + 4.4, { align: 'right' });
+    calcY += 6.5;
+
+    const trailBody = paymentTrail.map((p, idx) => {
+      const refAndNote = [p.reference_number ? `Ref: ${p.reference_number}` : '', p.notes || '']
+        .filter(Boolean)
+        .join(' | ');
+      return [
+        String(idx + 1),
+        p.payment_date,
+        toPdfSafeText(p.payment_mode, '-'),
+        toPdfSafeText(refAndNote, '-'),
+        formatRs(p.previous_paid_amount),
+        `+${formatRs(p.amount)}`,
+        formatRs(p.remaining_amount),
+      ];
+    });
+
+    trailBody.push([
+      '',
+      '',
+      '',
+      'TOTAL PAID SO FAR / REMAINING BALANCE:',
+      '',
+      formatRs(bill.paid_amount),
+      formatRs(bill.pending_amount),
+    ]);
+
+    autoTable(pdf, {
+      startY: calcY,
+      margin: { left: margin, right: margin },
+      head: [['Sr.', 'Date', 'Payment Mode', 'Ref. / Note', 'Prev. Paid', 'Amount Paid', 'Remaining Bal.']],
+      body: trailBody,
+      theme: 'grid',
+      styles: {
+        lineColor: [148, 163, 184],
+        lineWidth: 0.25,
+        font: 'helvetica',
+        fontSize: 7.4,
+        cellPadding: 2,
+        textColor: [15, 23, 42],
+      },
+      headStyles: {
+        fillColor: [241, 245, 249],
+        textColor: [30, 41, 59],
+        fontStyle: 'bold',
+        fontSize: 7.2,
+      },
+      alternateRowStyles: {
+        fillColor: [248, 250, 252],
+      },
+      columnStyles: {
+        0: { cellWidth: 9, halign: 'center', fontStyle: 'bold' },
+        1: { cellWidth: 21, halign: 'center' },
+        2: { cellWidth: 28, halign: 'left', fontStyle: 'bold' },
+        3: { cellWidth: 50, halign: 'left' },
+        4: { cellWidth: 25, halign: 'right' },
+        5: { cellWidth: 26, halign: 'right', fontStyle: 'bold', textColor: [6, 95, 70] },
+        6: { cellWidth: 27, halign: 'right', fontStyle: 'bold', textColor: [146, 64, 14] },
+      },
+      didParseCell: (data) => {
+        if (data.section === 'body' && data.row.index === trailBody.length - 1) {
+          data.cell.styles.fillColor = [224, 238, 251];
+          data.cell.styles.fontStyle = 'bold';
+          data.cell.styles.textColor = [15, 23, 42];
+          if (data.column.index === 3) {
+            data.cell.styles.halign = 'right';
+          } else if (data.column.index === 5) {
+            data.cell.styles.textColor = [6, 95, 70];
+          } else if (data.column.index === 6) {
+            data.cell.styles.textColor = [146, 64, 14];
+          }
+        }
+      },
+    });
+
+    calcY = ((pdf as any).lastAutoTable?.finalY || calcY + 20) + 5;
+  }
+
+  // Ensure footer section (bank details + terms + signatures) fits on page
+  const footerNeeded = footerBoxH + (showBank ? 16 : 0) + 14;
+  if (calcY + footerNeeded > pdf.internal.pageSize.getHeight() - margin) {
+    pdf.addPage();
+    calcY = margin + 4;
+  }
 
   // --- OPTIONAL BANK DETAILS (only if enabled in Settings) ---
   if (showBank) {

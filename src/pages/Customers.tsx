@@ -120,7 +120,7 @@ export const Customers: React.FC<CustomersProps> = ({ onNavigate, onSelectCustom
             Customer &amp; Contractor Directory
           </h2>
           <p className="text-xs text-slate-400 mt-1">
-            Maintain customer site addresses, contact numbers, credit ledger, and pending balances.
+            Maintain customer village details, contact numbers, credit ledger, and pending balances.
           </p>
         </div>
 
@@ -241,11 +241,6 @@ export const Customers: React.FC<CustomersProps> = ({ onNavigate, onSelectCustom
                             GST: {cust.gst_number}
                           </span>
                         )}
-                        {cust.address && (
-                          <div className="text-[11px] text-slate-400 truncate max-w-xs mt-0.5">
-                            {cust.address}
-                          </div>
-                        )}
                       </td>
 
                       {/* Phone */}
@@ -259,7 +254,6 @@ export const Customers: React.FC<CustomersProps> = ({ onNavigate, onSelectCustom
                       {/* Location */}
                       <td className="py-3 px-4 whitespace-nowrap text-slate-300">
                         {cust.village || '-'}
-                        {cust.state ? ` (${cust.state})` : ''}
                       </td>
 
                       {/* Total Billed */}
@@ -286,8 +280,8 @@ export const Customers: React.FC<CustomersProps> = ({ onNavigate, onSelectCustom
                           <button
                             onClick={() => onNavigate('customer-khata', cust.id)}
                             className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[11px] font-bold border transition-colors ${cust.active_khata.remaining_amount >= 0
-                                ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/25'
-                                : 'bg-rose-500/15 border-rose-500/30 text-rose-300 hover:bg-rose-500/25'
+                              ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/25'
+                              : 'bg-rose-500/15 border-rose-500/30 text-rose-300 hover:bg-rose-500/25'
                               }`}
                             title={`Open Khata ${cust.active_khata.khata_number}`}
                           >
@@ -399,7 +393,7 @@ export const Customers: React.FC<CustomersProps> = ({ onNavigate, onSelectCustom
                   <span>{ledgerCustomer.customer.name} • Account Book</span>
                 </h3>
                 <p className="text-xs text-slate-400 mt-0.5">
-                  Phone: {ledgerCustomer.customer.phone || '-'} • {ledgerCustomer.customer.address || 'No address'}
+                  Phone: {ledgerCustomer.customer.phone || '-'} • Village: {ledgerCustomer.customer.village || '-'}
                 </p>
               </div>
               <button

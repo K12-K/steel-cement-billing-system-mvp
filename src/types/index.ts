@@ -40,9 +40,7 @@ export interface Customer {
   account_number?: string;
   name: string;
   phone: string;
-  address: string;
   village: string;
-  state: string;
   gst_number?: string;
   total_bills?: number;
   total_billed?: number;
@@ -154,9 +152,7 @@ export interface Bill {
   customer_account_number?: string;
   customer_name: string;
   customer_phone: string;
-  customer_address: string;
   customer_village: string;
-  customer_state: string;
   bill_date: string;
   subtotal: number;
   labor_items?: LaborChargeItem[];

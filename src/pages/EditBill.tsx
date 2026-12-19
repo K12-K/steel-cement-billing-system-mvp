@@ -51,9 +51,7 @@ export const EditBill: React.FC<EditBillProps> = ({ billId, onNavigate }) => {
   const [customerAccountNumber, setCustomerAccountNumber] = useState<string>('');
   const [customerName, setCustomerName] = useState<string>('');
   const [customerPhone, setCustomerPhone] = useState<string>('');
-  const [customerAddress, setCustomerAddress] = useState<string>('');
   const [customerVillage, setCustomerVillage] = useState<string>('');
-  const [customerState, setCustomerState] = useState<string>('');
   const [billDate, setBillDate] = useState<string>('');
   const [reminderDate, setReminderDate] = useState<string>('');
   const [reminderTime, setReminderTime] = useState<string>('');
@@ -85,9 +83,7 @@ export const EditBill: React.FC<EditBillProps> = ({ billId, onNavigate }) => {
         setCustomerAccountNumber(b.customer_account_number || '');
         setCustomerName(b.customer_name);
         setCustomerPhone(b.customer_phone || '');
-        setCustomerAddress(b.customer_address || '');
         setCustomerVillage(b.customer_village || '');
-        setCustomerState(b.customer_state || '');
         setBillDate(b.bill_date);
         setReminderDate(b.reminder_date || '');
         setReminderTime(b.reminder_time || '');
@@ -157,9 +153,7 @@ export const EditBill: React.FC<EditBillProps> = ({ billId, onNavigate }) => {
     if (matched) {
       setCustomerName(matched.name);
       setCustomerPhone(matched.phone || '');
-      setCustomerAddress(matched.address || '');
       setCustomerVillage(matched.village || '');
-      setCustomerState(matched.state || '');
     }
   };
 
@@ -296,9 +290,7 @@ export const EditBill: React.FC<EditBillProps> = ({ billId, onNavigate }) => {
         customer_account_number: customerAccountNumber.trim(),
         customer_name: customerName.trim(),
         customer_phone: customerPhone.trim(),
-        customer_address: customerAddress.trim(),
         customer_village: customerVillage.trim(),
-        customer_state: customerState.trim(),
         bill_date: billDate,
         reminder_date: reminderDate || null,
         reminder_time: reminderDate && reminderTime ? reminderTime : null,
@@ -423,7 +415,7 @@ export const EditBill: React.FC<EditBillProps> = ({ billId, onNavigate }) => {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
                 Bill Date
@@ -437,34 +429,12 @@ export const EditBill: React.FC<EditBillProps> = ({ billId, onNavigate }) => {
             </div>
             <div>
               <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
-                Address
-              </label>
-              <input
-                type="text"
-                value={customerAddress}
-                onChange={(e) => setCustomerAddress(e.target.value)}
-                className="w-full px-3 py-2 bg-slate-950/80 border border-slate-700/80 rounded-xl text-xs text-white focus:outline-hidden focus:border-amber-500"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
                 Village
               </label>
               <input
                 type="text"
                 value={customerVillage}
                 onChange={(e) => setCustomerVillage(e.target.value)}
-                className="w-full px-3 py-2 bg-slate-950/80 border border-slate-700/80 rounded-xl text-xs text-white focus:outline-hidden focus:border-amber-500"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
-                State
-              </label>
-              <input
-                type="text"
-                value={customerState}
-                onChange={(e) => setCustomerState(e.target.value)}
                 className="w-full px-3 py-2 bg-slate-950/80 border border-slate-700/80 rounded-xl text-xs text-white focus:outline-hidden focus:border-amber-500"
               />
             </div>
