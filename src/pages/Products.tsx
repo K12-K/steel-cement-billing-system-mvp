@@ -1,14 +1,14 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { 
-  Package, 
-  Plus, 
-  Search, 
-  Filter, 
-  AlertTriangle, 
-  Edit3, 
-  Trash2, 
-  Layers, 
-  IndianRupee, 
+import {
+  Package,
+  Plus,
+  Search,
+  Filter,
+  AlertTriangle,
+  Edit3,
+  Trash2,
+  Layers,
+  IndianRupee,
   RefreshCw,
   SlidersHorizontal,
   History,
@@ -21,11 +21,13 @@ import { useToast } from '../context/ToastContext';
 import { ProductFormModal } from './ProductFormModal';
 import { StockAdjustModal } from '../components/StockAdjustModal';
 import { ConfirmationModal } from '../components/ConfirmationModal';
+import { useLanguage } from '../context/LanguageContext';
 
 const CATEGORIES = ['All', 'Steel Sariya', 'Cement', 'Other Equipment', 'Other Materials'];
 
 export const Products: React.FC = () => {
   const { showToast } = useToast();
+  const { t, tCategory, tStockTxType, tServerMessage } = useLanguage();
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
@@ -65,11 +67,11 @@ export const Products: React.FC = () => {
         setProducts(res.products);
       }
     } catch (err: any) {
-      showToast(err.message || 'Failed to fetch inventory products.', 'error');
+      showToast(tServerMessage(err.message) || t('prod.loadError'), 'error');
     } finally {
       setLoading(false);
     }
-  }, [selectedCategory, search, lowStockOnly, showToast]);
+  }, [selectedCategory, search, lowStockOnly, showToast, t, tServerMessage]);
 
   useEffect(() => {
     fetchProducts();
@@ -80,12 +82,12 @@ export const Products: React.FC = () => {
     try {
       const res = await api.products.delete(deleteConfirmation.productId);
       if (res.success) {
-        showToast(res.message, 'success');
+        showToast(tServerMessage(res.message), 'success');
         setDeleteConfirmation({ isOpen: false, productId: null, productName: '' });
         fetchProducts();
       }
     } catch (err: any) {
-      showToast(err.message || 'Failed to delete product.', 'error');
+      showToast(tServerMessage(err.message) || t('prod.loadError'), 'error');
     }
   };
 
@@ -96,7 +98,7 @@ export const Products: React.FC = () => {
         setHistoryModalProduct(res.product);
       }
     } catch (err: any) {
-      showToast('Could not load stock history.', 'error');
+      showToast(t('prod.loadError'), 'error');
     }
   };
 
@@ -107,18 +109,18 @@ export const Products: React.FC = () => {
         <div>
           <h2 className="text-xl font-bold text-white tracking-tight flex items-center gap-2">
             <Package className="w-5 h-5 text-amber-500" />
-            Products &amp; Stock Inventory
+            {t('prod.title')}
           </h2>
           <p className="text-xs text-slate-400 mt-1">
-            Manage multi-variant TMT steel bars, cement grades, building equipment, and real-time yard stock.
+            {t('prod.subtitle')}
           </p>
         </div>
 
         <div className="flex items-center gap-2.5">
           <button
             onClick={() => fetchProducts()}
-            className="p-2.5 rounded-xl border border-slate-700 bg-slate-800/80 hover:bg-slate-700 text-slate-300 hover:text-white transition-colors"
-            title="Refresh list"
+            className="p-2.5 rounded-xl border border-slate-700 bg-slate-800/80 hover:bg-slate-700 text-slate-300 hover:text-white transition-colors cursor-pointer"
+            title={t('common.refresh')}
           >
             <RefreshCw className="w-4 h-4" />
           </button>
@@ -127,10 +129,10 @@ export const Products: React.FC = () => {
               setProductToEdit(null);
               setIsProductModalOpen(true);
             }}
-            className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold shadow-lg shadow-amber-950/50 transition-all hover:scale-[1.02]"
+            className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold shadow-lg shadow-amber-950/50 transition-all hover:scale-[1.02] cursor-pointer"
           >
             <Plus className="w-4 h-4" />
-            <span>Add New Product</span>
+            <span>{t('prod.addProduct')}</span>
           </button>
         </div>
       </div>
@@ -143,13 +145,12 @@ export const Products: React.FC = () => {
             <button
               key={cat}
               onClick={() => setSelectedCategory(cat)}
-              className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all ${
-                selectedCategory === cat
+              className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${selectedCategory === cat
                   ? 'bg-amber-600 text-white shadow-md shadow-amber-950/50'
                   : 'bg-slate-800/80 text-slate-400 hover:text-slate-200 hover:bg-slate-800'
-              }`}
+                }`}
             >
-              {cat}
+              {cat === 'All' ? t('common.all') : tCategory(cat)}
             </button>
           ))}
         </div>
@@ -162,7 +163,7 @@ export const Products: React.FC = () => {
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search product name or SKU..."
+              placeholder={t('prod.searchPlaceholder')}
               className="w-full pl-9 pr-4 py-2 bg-slate-950/80 border border-slate-700/80 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-hidden focus:border-amber-500"
             />
           </div>
@@ -171,14 +172,13 @@ export const Products: React.FC = () => {
           <div className="flex items-center gap-3 w-full sm:w-auto justify-end">
             <button
               onClick={() => setLowStockOnly(!lowStockOnly)}
-              className={`flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold border transition-all ${
-                lowStockOnly
+              className={`flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold border transition-all cursor-pointer ${lowStockOnly
                   ? 'bg-amber-500/20 border-amber-500/50 text-amber-300'
                   : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-200'
-              }`}
+                }`}
             >
               <AlertTriangle className="w-3.5 h-3.5 text-amber-400" />
-              <span>Low Stock Alerts Only</span>
+              <span>{t('common.lowStock')}</span>
             </button>
           </div>
         </div>
@@ -188,16 +188,14 @@ export const Products: React.FC = () => {
       {loading ? (
         <div className="flex flex-col items-center justify-center py-16">
           <div className="w-8 h-8 border-3 border-amber-500/20 border-t-amber-500 rounded-full animate-spin" />
-          <p className="mt-3 text-xs text-slate-400">Loading products &amp; inventory...</p>
+          <p className="mt-3 text-xs text-slate-400">{t('common.loading')}</p>
         </div>
       ) : products.length === 0 ? (
         <div className="p-12 text-center bg-slate-900 border border-slate-800 rounded-2xl">
           <Package className="w-12 h-12 text-slate-600 mx-auto mb-3" />
-          <h3 className="text-base font-bold text-white mb-1">No Products Found</h3>
+          <h3 className="text-base font-bold text-white mb-1">{t('prod.noProducts')}</h3>
           <p className="text-xs text-slate-400 max-w-sm mx-auto mb-4">
-            {search || lowStockOnly || selectedCategory !== 'All'
-              ? 'No products matched your search or category filter. Try clearing filters.'
-              : 'Start by adding your first construction material product with variants.'}
+            {t('prod.noProductsHint')}
           </p>
           <button
             onClick={() => {
@@ -205,9 +203,9 @@ export const Products: React.FC = () => {
               setSelectedCategory('All');
               setLowStockOnly(false);
             }}
-            className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-300"
+            className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-300 cursor-pointer"
           >
-            Clear Filters
+            {t('common.clearFilters')}
           </button>
         </div>
       ) : (
@@ -232,12 +230,12 @@ export const Products: React.FC = () => {
                       <div className="flex items-center gap-2 flex-wrap">
                         <h3 className="text-sm font-bold text-white">{product.name}</h3>
                         <span className="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-slate-800 text-slate-300 border border-slate-700">
-                          {product.category}
+                          {tCategory(product.category)}
                         </span>
                         {hasLowStockVariant && (
                           <span className="flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30">
                             <AlertTriangle className="w-3 h-3 text-amber-400" />
-                            Low Stock Alert
+                            {t('common.lowStock')}
                           </span>
                         )}
                       </div>
@@ -253,22 +251,22 @@ export const Products: React.FC = () => {
                   <div className="flex items-center gap-2 self-end sm:self-auto">
                     <button
                       onClick={() => handleOpenHistory(product)}
-                      className="p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800 transition-colors text-xs font-medium flex items-center gap-1.5 px-2.5"
-                      title="View Stock Movement Audit"
+                      className="p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800 transition-colors text-xs font-medium flex items-center gap-1.5 px-2.5 cursor-pointer"
+                      title={t('prod.stockHistory')}
                     >
                       <History className="w-3.5 h-3.5" />
-                      <span className="hidden sm:inline">Stock Audit</span>
+                      <span className="hidden sm:inline">{t('prod.stockHistory')}</span>
                     </button>
                     <button
                       onClick={() => {
                         setProductToEdit(product);
                         setIsProductModalOpen(true);
                       }}
-                      className="p-1.5 text-slate-400 hover:text-amber-400 rounded-lg hover:bg-slate-800 transition-colors text-xs font-medium flex items-center gap-1.5 px-2.5"
-                      title="Edit Product"
+                      className="p-1.5 text-slate-400 hover:text-amber-400 rounded-lg hover:bg-slate-800 transition-colors text-xs font-medium flex items-center gap-1.5 px-2.5 cursor-pointer"
+                      title={t('prod.editProduct')}
                     >
                       <Edit3 className="w-3.5 h-3.5" />
-                      <span className="hidden sm:inline">Edit</span>
+                      <span className="hidden sm:inline">{t('common.edit')}</span>
                     </button>
                     <button
                       onClick={() => {
@@ -278,8 +276,8 @@ export const Products: React.FC = () => {
                           productName: product.name,
                         });
                       }}
-                      className="p-1.5 text-slate-400 hover:text-rose-400 rounded-lg hover:bg-rose-500/10 transition-colors text-xs font-medium"
-                      title="Archive Product"
+                      className="p-1.5 text-slate-400 hover:text-rose-400 rounded-lg hover:bg-rose-500/10 transition-colors text-xs font-medium cursor-pointer"
+                      title={t('prod.deleteProduct')}
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
@@ -291,13 +289,13 @@ export const Products: React.FC = () => {
                   <table className="w-full text-left text-xs">
                     <thead>
                       <tr className="border-b border-slate-800/80 bg-slate-950/40 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
-                        <th className="py-2.5 px-4 sm:px-6">Variant Name</th>
-                        <th className="py-2.5 px-4">Unit</th>
-                        <th className="py-2.5 px-4">Selling Price / Rate</th>
-                        <th className="py-2.5 px-4">Current Stock</th>
-                        <th className="py-2.5 px-4">Low Alert Mark</th>
-                        <th className="py-2.5 px-4">Status</th>
-                        <th className="py-2.5 px-4 sm:px-6 text-right">Actions</th>
+                        <th className="py-2.5 px-4 sm:px-6">{t('prod.variant')}</th>
+                        <th className="py-2.5 px-4">{t('common.unit')}</th>
+                        <th className="py-2.5 px-4">{t('prod.defaultRate')}</th>
+                        <th className="py-2.5 px-4">{t('prod.stock')}</th>
+                        <th className="py-2.5 px-4">{t('prod.minAlert')}</th>
+                        <th className="py-2.5 px-4">{t('common.status')}</th>
+                        <th className="py-2.5 px-4 sm:px-6 text-right">{t('common.actions')}</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-800/40">
@@ -328,7 +326,7 @@ export const Products: React.FC = () => {
                                 </span>
                                 {isLowStock && (
                                   <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-500/20 text-amber-300">
-                                    Low
+                                    {t('common.lowStock')}
                                   </span>
                                 )}
                               </div>
@@ -337,20 +335,19 @@ export const Products: React.FC = () => {
                               &le; {variant.low_stock_threshold} {variant.unit}
                             </td>
                             <td className="py-3 px-4 whitespace-nowrap">
-                              <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-semibold ${
-                                variant.status === 'active'
+                              <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-semibold ${variant.status === 'active'
                                   ? 'bg-emerald-500/20 text-emerald-300'
                                   : 'bg-slate-700 text-slate-300'
-                              }`}>
+                                }`}>
                                 {variant.status === 'active' ? (
                                   <>
                                     <CheckCircle2 className="w-2.5 h-2.5" />
-                                    Active
+                                    {t('common.active')}
                                   </>
                                 ) : (
                                   <>
                                     <XCircle className="w-2.5 h-2.5" />
-                                    Inactive
+                                    {t('common.closed')}
                                   </>
                                 )}
                               </span>
@@ -358,9 +355,9 @@ export const Products: React.FC = () => {
                             <td className="py-3 px-4 sm:px-6 text-right whitespace-nowrap">
                               <button
                                 onClick={() => setStockAdjustModalData({ variant, productName: product.name })}
-                                className="px-2.5 py-1 rounded-lg bg-amber-600/20 hover:bg-amber-600/30 text-amber-300 border border-amber-500/30 text-[11px] font-semibold transition-colors"
+                                className="px-2.5 py-1 rounded-lg bg-amber-600/20 hover:bg-amber-600/30 text-amber-300 border border-amber-500/30 text-[11px] font-semibold transition-colors cursor-pointer"
                               >
-                                Adjust Stock
+                                {t('prod.adjustStock')}
                               </button>
                             </td>
                           </tr>
@@ -407,9 +404,9 @@ export const Products: React.FC = () => {
       {/* Delete Confirmation Modal */}
       <ConfirmationModal
         isOpen={deleteConfirmation.isOpen}
-        title="Archive Product"
-        message={`Are you sure you want to soft delete "${deleteConfirmation.productName}"? Its variants will also be archived. Historical bills and payment audit logs will remain intact.`}
-        confirmText="Archive Product"
+        title={t('prod.deleteConfirmTitle')}
+        message={t('prod.deleteConfirmMsg', { name: deleteConfirmation.productName })}
+        confirmText={t('common.delete')}
         isDestructive={true}
         onClose={() => setDeleteConfirmation({ isOpen: false, productId: null, productName: '' })}
         onConfirm={handleDeleteProduct}
@@ -421,12 +418,13 @@ export const Products: React.FC = () => {
           <div className="w-full max-w-2xl bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl p-6 relative max-h-[85vh] flex flex-col">
             <div className="flex items-center justify-between pb-3 border-b border-slate-800">
               <div>
-                <h3 className="text-base font-bold text-white">Stock Movement Audit History</h3>
+                <h3 className="text-base font-bold text-white">{t('prod.stockHistory')}</h3>
                 <p className="text-xs text-slate-400">{historyModalProduct.name}</p>
               </div>
               <button
                 onClick={() => setHistoryModalProduct(null)}
-                className="p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800"
+                className="p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800 cursor-pointer"
+                aria-label={t('common.close')}
               >
                 &times;
               </button>
@@ -435,7 +433,7 @@ export const Products: React.FC = () => {
             <div className="flex-1 overflow-y-auto mt-4 space-y-2">
               {(historyModalProduct.stock_history || []).length === 0 ? (
                 <div className="py-8 text-center text-xs text-slate-500">
-                  No stock transactions recorded yet for this product.
+                  {t('prod.noHistory')}
                 </div>
               ) : (
                 (historyModalProduct.stock_history || []).map(tx => (
@@ -443,14 +441,14 @@ export const Products: React.FC = () => {
                     <div>
                       <div className="font-semibold text-white">{tx.variant_name}</div>
                       <div className="text-[11px] text-slate-400">
-                        {tx.notes || tx.transaction_type} • {tx.created_at.split('T')[0]}
+                        {tx.notes || tStockTxType(tx.transaction_type)} • {tx.created_at.split('T')[0]}
                       </div>
                     </div>
                     <div className="text-right">
                       <div className="font-bold text-amber-400">
                         {tx.previous_stock} &rarr; {tx.new_stock}
                       </div>
-                      <span className="text-[10px] text-slate-500">{tx.transaction_type}</span>
+                      <span className="text-[10px] text-slate-500">{tStockTxType(tx.transaction_type)}</span>
                     </div>
                   </div>
                 ))

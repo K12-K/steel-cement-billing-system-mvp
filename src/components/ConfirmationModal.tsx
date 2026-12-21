@@ -1,5 +1,6 @@
 import React from 'react';
 import { AlertTriangle, X } from 'lucide-react';
+import { useLanguage } from '../context/LanguageContext';
 
 interface ConfirmationModalProps {
   isOpen: boolean;
@@ -19,11 +20,12 @@ export const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
   onConfirm,
   title,
   message,
-  confirmText = 'Confirm',
-  cancelText = 'Cancel',
+  confirmText,
+  cancelText,
   isDestructive = false,
   isLoading = false,
 }) => {
+  const { t } = useLanguage();
   if (!isOpen) return null;
 
   return (
@@ -35,14 +37,19 @@ export const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
         <button
           onClick={onClose}
           disabled={isLoading}
-          className="absolute top-4 right-4 text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800 transition-colors"
-          aria-label="Close dialog"
+          className="absolute top-4 right-4 text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800 transition-colors cursor-pointer"
+          aria-label={t('common.close')}
         >
           <X className="w-5 h-5" />
         </button>
 
         <div className="flex items-start gap-4">
-          <div className={`p-3 rounded-xl shrink-0 ${isDestructive ? 'bg-rose-500/10 text-rose-400 border border-rose-500/20' : 'bg-amber-500/10 text-amber-400 border border-amber-500/20'}`}>
+          <div
+            className={`p-3 rounded-xl shrink-0 ${isDestructive
+                ? 'bg-rose-500/10 text-rose-400 border border-rose-500/20'
+                : 'bg-amber-500/10 text-amber-400 border border-amber-500/20'
+              }`}
+          >
             <AlertTriangle className="w-6 h-6" />
           </div>
           <div className="flex-1">
@@ -56,15 +63,15 @@ export const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
             type="button"
             onClick={onClose}
             disabled={isLoading}
-            className="px-4 py-2 text-sm font-medium text-slate-300 bg-slate-800 hover:bg-slate-700 rounded-xl transition-colors disabled:opacity-50"
+            className="px-4 py-2 text-sm font-medium text-slate-300 bg-slate-800 hover:bg-slate-700 rounded-xl transition-colors disabled:opacity-50 cursor-pointer"
           >
-            {cancelText}
+            {cancelText || t('confirm.defaultCancel')}
           </button>
           <button
             type="button"
             onClick={onConfirm}
             disabled={isLoading}
-            className={`px-4 py-2 text-sm font-medium text-white rounded-xl transition-colors shadow-lg disabled:opacity-50 flex items-center gap-2 ${isDestructive
+            className={`px-4 py-2 text-sm font-medium text-white rounded-xl transition-colors shadow-lg disabled:opacity-50 flex items-center gap-2 cursor-pointer ${isDestructive
                 ? 'bg-rose-600 hover:bg-rose-500 shadow-rose-900/30'
                 : 'bg-amber-600 hover:bg-amber-500 shadow-amber-900/30'
               }`}
@@ -72,10 +79,10 @@ export const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
             {isLoading ? (
               <>
                 <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                Processing...
+                {t('common.processing')}
               </>
             ) : (
-              confirmText
+              confirmText || t('confirm.defaultConfirm')
             )}
           </button>
         </div>

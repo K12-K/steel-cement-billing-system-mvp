@@ -23,11 +23,14 @@ import {
 import { Customer, Khata, Product, Bill } from '../types';
 import { api } from '../services/api';
 import { useToast } from '../context/ToastContext';
+import { useLanguage } from '../context/LanguageContext';
 import {
   generateKhataStatementPdf,
   shareOrDownloadKhataPdf,
   buildKhataWhatsAppShareUrl,
 } from '../utils/khataPdf';
+import { PaperSizeToggle } from '../components/PaperSizeToggle';
+import { PaperSize, normalizePaperSize } from '../utils/paperSize';
 
 interface CustomerKhataProps {
   customerId: string;
@@ -44,6 +47,7 @@ interface StockFormRow {
 
 export const CustomerKhata: React.FC<CustomerKhataProps> = ({ customerId, onNavigate }) => {
   const { showToast } = useToast();
+  const { t, tPaymentMode, tKhataTxType, tCloseAction, tServerMessage } = useLanguage();
 
   const [customer, setCustomer] = useState<Customer | null>(null);
   const [activeKhata, setActiveKhata] = useState<Khata | null>(null);
@@ -90,6 +94,7 @@ export const CustomerKhata: React.FC<CustomerKhataProps> = ({ customerId, onNavi
   const [savingClose, setSavingClose] = useState<boolean>(false);
 
   const [sharingPdf, setSharingPdf] = useState<boolean>(false);
+  const [paperSize, setPaperSize] = useState<PaperSize>('a4');
 
   const loadData = useCallback(async () => {
     try {
@@ -103,6 +108,12 @@ export const CustomerKhata: React.FC<CustomerKhataProps> = ({ customerId, onNavi
         setCustomer(khataRes.customer);
         setActiveKhata(khataRes.active_khata);
         setPastKhatas(khataRes.past_khatas || []);
+        const defaultShareSize =
+          khataRes.active_khata?.settings?.default_share_paper_size ||
+          khataRes.past_khatas?.[0]?.settings?.default_share_paper_size;
+        if (defaultShareSize) {
+          setPaperSize(normalizePaperSize(defaultShareSize, 'a4'));
+        }
         setSelectedPastKhata(prev => {
           if (!prev) return null;
           return (khataRes.past_khatas || []).find(k => k.id === prev.id) || null;
@@ -113,11 +124,11 @@ export const CustomerKhata: React.FC<CustomerKhataProps> = ({ customerId, onNavi
         setProducts(prodRes.products.filter(p => p.status === 'active'));
       }
     } catch (err: any) {
-      showToast(err.message || 'Failed to load customer Khata.', 'error');
+      showToast(tServerMessage(err.message) || t('khata.loadError'), 'error');
     } finally {
       setLoading(false);
     }
-  }, [customerId, showToast]);
+  }, [customerId, showToast, t, tServerMessage]);
 
   useEffect(() => {
     loadData();
@@ -135,7 +146,7 @@ export const CustomerKhata: React.FC<CustomerKhataProps> = ({ customerId, onNavi
 
   const openCreateKhataModal = () => {
     setKhataFormMode('create');
-    setFormTitle('Material Khata');
+    setFormTitle(t('khata.defaultTitle'));
     setFormStartDate(new Date().toISOString().split('T')[0]);
     setFormInitialAdvance('');
     setFormPaymentMode('Cash');
@@ -162,7 +173,7 @@ export const CustomerKhata: React.FC<CustomerKhataProps> = ({ customerId, onNavi
   const openEditKhataModal = () => {
     if (!activeKhata) return;
     setKhataFormMode('edit');
-    setFormTitle(activeKhata.title || 'Material Khata');
+    setFormTitle(activeKhata.title || t('khata.defaultTitle'));
     setFormStartDate(activeKhata.start_date);
     setFormNotes(activeKhata.notes || '');
     setFormStocks(
@@ -199,7 +210,7 @@ export const CustomerKhata: React.FC<CustomerKhataProps> = ({ customerId, onNavi
         }
       }
     }
-    showToast('All active product variants are already added to the Khata stock list.', 'info');
+    showToast(t('khata.allVariantsAdded'), 'info');
   };
 
   const handleStockProductChange = (idx: number, prodId: string) => {
@@ -254,7 +265,7 @@ export const CustomerKhata: React.FC<CustomerKhataProps> = ({ customerId, onNavi
       if (khataFormMode === 'create') {
         const res = await api.khatas.create({
           customer_id: customer.id,
-          title: formTitle.trim() || 'Material Khata',
+          title: formTitle.trim() || t('khata.defaultTitle'),
           start_date: formStartDate,
           initial_advance: parseFloat(formInitialAdvance) || 0,
           payment_mode: formPaymentMode,
@@ -262,26 +273,26 @@ export const CustomerKhata: React.FC<CustomerKhataProps> = ({ customerId, onNavi
           notes: formNotes.trim(),
         });
         if (res.success) {
-          showToast(res.message, 'success');
+          showToast(tServerMessage(res.message), 'success');
           setIsKhataFormOpen(false);
           setSelectedPastKhata(null);
           await loadData();
         }
       } else if (activeKhata) {
         const res = await api.khatas.update(activeKhata.id, {
-          title: formTitle.trim() || 'Material Khata',
+          title: formTitle.trim() || t('khata.defaultTitle'),
           start_date: formStartDate,
           notes: formNotes.trim(),
           stock_items: cleanedStocks,
         });
         if (res.success) {
-          showToast(res.message, 'success');
+          showToast(tServerMessage(res.message), 'success');
           setIsKhataFormOpen(false);
           await loadData();
         }
       }
     } catch (err: any) {
-      showToast(err.message || 'Failed to save Khata.', 'error');
+      showToast(tServerMessage(err.message) || t('khata.saveError'), 'error');
     } finally {
       setSavingKhataForm(false);
     }
@@ -292,7 +303,7 @@ export const CustomerKhata: React.FC<CustomerKhataProps> = ({ customerId, onNavi
     if (!activeKhata) return;
     const amt = parseFloat(advAmount);
     if (isNaN(amt) || amt <= 0) {
-      showToast('Enter a valid advance deposit amount greater than zero.', 'error');
+      showToast(t('khata.invalidAdvAmount'), 'error');
       return;
     }
 
@@ -305,14 +316,14 @@ export const CustomerKhata: React.FC<CustomerKhataProps> = ({ customerId, onNavi
         notes: advNotes.trim(),
       });
       if (res.success) {
-        showToast(res.message, 'success');
+        showToast(tServerMessage(res.message), 'success');
         setIsAdvanceModalOpen(false);
         setAdvAmount('');
         setAdvNotes('');
         await loadData();
       }
     } catch (err: any) {
-      showToast(err.message || 'Failed to add advance deposit.', 'error');
+      showToast(tServerMessage(err.message) || t('khata.advanceError'), 'error');
     } finally {
       setSavingAdvance(false);
     }
@@ -326,7 +337,7 @@ export const CustomerKhata: React.FC<CustomerKhataProps> = ({ customerId, onNavi
     setCloseDate(today);
     setCloseNotes('');
     setNewStartDate(today);
-    setNewTitle(activeKhata.title || 'Material Khata');
+    setNewTitle(activeKhata.title || t('khata.defaultTitle'));
     setNewAdvance('');
     setNewPaymentMode('Cash');
     setCarryForwardStocks(true);
@@ -359,13 +370,13 @@ export const CustomerKhata: React.FC<CustomerKhataProps> = ({ customerId, onNavi
       });
 
       if (res.success) {
-        showToast(res.message, 'success');
+        showToast(tServerMessage(res.message), 'success');
         setIsCloseModalOpen(false);
         setSelectedPastKhata(null);
         await loadData();
       }
     } catch (err: any) {
-      showToast(err.message || 'Failed to close Khata.', 'error');
+      showToast(tServerMessage(err.message) || t('khata.closeError'), 'error');
     } finally {
       setSavingClose(false);
     }
@@ -378,11 +389,12 @@ export const CustomerKhata: React.FC<CustomerKhataProps> = ({ customerId, onNavi
         billsOverride: filteredBills,
         fromDate: billFromDate || undefined,
         toDate: billToDate || undefined,
+        paperSize,
       });
       pdf.save(fileName);
-      showToast(`Khata Statement PDF downloaded (${fileName})!`, 'success');
+      showToast(t('khata.pdfDownloaded', { file: fileName }), 'success');
     } catch (err: any) {
-      showToast(err.message || 'Failed to generate PDF.', 'error');
+      showToast(tServerMessage(err.message) || t('khata.pdfError'), 'error');
     }
   };
 
@@ -396,11 +408,12 @@ export const CustomerKhata: React.FC<CustomerKhataProps> = ({ customerId, onNavi
           billsOverride: filteredBills,
           fromDate: billFromDate || undefined,
           toDate: billToDate || undefined,
+          paperSize,
         },
-        (msg, type) => showToast(msg, type)
+        (msg, type) => showToast(tServerMessage(msg), type)
       );
     } catch (err: any) {
-      showToast(err.message || 'Failed to share Khata PDF.', 'error');
+      showToast(tServerMessage(err.message) || t('khata.pdfError'), 'error');
     } finally {
       setSharingPdf(false);
     }
@@ -410,7 +423,7 @@ export const CustomerKhata: React.FC<CustomerKhataProps> = ({ customerId, onNavi
     return (
       <div className="flex flex-col items-center justify-center min-h-[60vh]">
         <div className="w-8 h-8 border-3 border-amber-500/20 border-t-amber-500 rounded-full animate-spin" />
-        <p className="mt-3 text-xs text-slate-400">Loading customer Khata ledger...</p>
+        <p className="mt-3 text-xs text-slate-400">{t('khata.loadingLedger')}</p>
       </div>
     );
   }
@@ -433,7 +446,7 @@ export const CustomerKhata: React.FC<CustomerKhataProps> = ({ customerId, onNavi
           <button
             onClick={() => onNavigate('customers')}
             className="p-2 text-slate-400 hover:text-white rounded-xl bg-slate-800 hover:bg-slate-700 transition-colors shrink-0"
-            title="Back to Customer Directory"
+            title={t('khata.backToCustomers')}
           >
             <ArrowLeft className="w-4 h-4" />
           </button>
@@ -441,7 +454,7 @@ export const CustomerKhata: React.FC<CustomerKhataProps> = ({ customerId, onNavi
             <div className="flex items-center gap-2 flex-wrap">
               <BookOpenCheck className="w-5 h-5 text-amber-500" />
               <h2 className="text-xl font-bold text-white tracking-tight">
-                {customer.name} • Khata Book
+                {customer.name} • {t('khata.khataBookSuffix')}
               </h2>
               {customer.account_number && (
                 <span className="px-2 py-0.5 rounded bg-amber-500/20 border border-amber-500/30 font-mono text-xs font-bold text-amber-300">
@@ -450,7 +463,7 @@ export const CustomerKhata: React.FC<CustomerKhataProps> = ({ customerId, onNavi
               )}
             </div>
             <p className="text-xs text-slate-400 mt-1">
-              Phone: {customer.phone || '-'} • Village: {customer.village || '-'}
+              {t('khata.phoneVillage', { phone: customer.phone || '-', village: customer.village || '-' })}
             </p>
           </div>
         </div>
@@ -459,7 +472,7 @@ export const CustomerKhata: React.FC<CustomerKhataProps> = ({ customerId, onNavi
           <button
             onClick={() => loadData()}
             className="p-2.5 rounded-xl border border-slate-700 bg-slate-800/80 hover:bg-slate-700 text-slate-300 hover:text-white transition-colors"
-            title="Refresh"
+            title={t('common.refresh')}
           >
             <RefreshCw className="w-4 h-4" />
           </button>
@@ -469,7 +482,7 @@ export const CustomerKhata: React.FC<CustomerKhataProps> = ({ customerId, onNavi
             className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold shadow-lg shadow-amber-950/50 transition-colors"
           >
             <FilePlus2 className="w-4 h-4" />
-            <span>Create Bill for Customer</span>
+            <span>{t('khata.createBillForCust')}</span>
           </button>
 
           {!activeKhata && (
@@ -478,7 +491,7 @@ export const CustomerKhata: React.FC<CustomerKhataProps> = ({ customerId, onNavi
               className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-lg shadow-emerald-950/50 transition-colors"
             >
               <Plus className="w-4 h-4" />
-              <span>Create New Khata</span>
+              <span>{t('khata.startNewKhata')}</span>
             </button>
           )}
         </div>
@@ -490,7 +503,7 @@ export const CustomerKhata: React.FC<CustomerKhataProps> = ({ customerId, onNavi
           <div className="flex items-center gap-2.5 text-xs text-indigo-200">
             <Archive className="w-4 h-4 text-indigo-400 shrink-0" />
             <span>
-              Viewing Archived Past Khata <strong>{selectedPastKhata.khata_number}</strong> ({selectedPastKhata.start_date} to {selectedPastKhata.end_date || '-'})
+              {t('khata.viewingArchived')} <strong>{selectedPastKhata.khata_number}</strong> ({selectedPastKhata.start_date} {t('khata.toWord')} {selectedPastKhata.end_date || '-'})
             </span>
           </div>
           <button
@@ -501,7 +514,7 @@ export const CustomerKhata: React.FC<CustomerKhataProps> = ({ customerId, onNavi
             }}
             className="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold self-start sm:self-auto"
           >
-            {activeKhata ? 'Return to Current Active Khata' : 'Close Past Khata View'}
+            {activeKhata ? t('khata.returnToActive') : t('khata.closePastView')}
           </button>
         </div>
       )}
@@ -510,15 +523,15 @@ export const CustomerKhata: React.FC<CustomerKhataProps> = ({ customerId, onNavi
       {!viewedKhata ? (
         <div className="p-10 text-center bg-slate-900 border border-slate-800 rounded-2xl space-y-3">
           <BookOpenCheck className="w-12 h-12 text-amber-500/60 mx-auto" />
-          <h3 className="text-base font-bold text-white">No Active Khata for {customer.name}</h3>
+          <h3 className="text-base font-bold text-white">{t('khata.noActiveForCustomer', { name: customer.name })}</h3>
           <p className="text-xs text-slate-400 max-w-md mx-auto">
-            Create a Khata to pre-decide material stock quantities and record the customer&apos;s advance payment. All future bills paid via Khata will automatically deduct from this balance.
+            {t('khata.noActiveHint')}
           </p>
           <button
             onClick={openCreateKhataModal}
             className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-lg"
           >
-            + Open Customer Khata
+            {t('khata.openCustomerKhata')}
           </button>
         </div>
       ) : (
@@ -534,21 +547,23 @@ export const CustomerKhata: React.FC<CustomerKhataProps> = ({ customerId, onNavi
                   <h3 className="text-base font-bold text-white">{viewedKhata.title}</h3>
                   <span
                     className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${viewedKhata.status === 'active'
-                      ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
-                      : 'bg-slate-800 text-slate-300 border border-slate-700'
+                        ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
+                        : 'bg-slate-800 text-slate-300 border border-slate-700'
                       }`}
                   >
-                    {viewedKhata.status === 'active' ? 'Active Khata' : `Closed (${viewedKhata.close_action?.replace(/_/g, ' ') || 'Over'})`}
+                    {viewedKhata.status === 'active'
+                      ? t('khata.activeKhata')
+                      : `${t('common.closed')} (${viewedKhata.close_action ? tCloseAction(viewedKhata.close_action) : t('khata.overStatus')})`}
                   </span>
                 </div>
                 <div className="flex items-center gap-3 text-xs text-slate-400 mt-1 flex-wrap">
                   <span className="flex items-center gap-1">
                     <Calendar className="w-3.5 h-3.5 text-slate-500" />
-                    Start Date: <strong className="text-slate-200">{viewedKhata.start_date}</strong>
+                    {t('khata.startDate')}: <strong className="text-slate-200">{viewedKhata.start_date}</strong>
                   </span>
                   {viewedKhata.end_date && (
                     <span>
-                      • Closed Date: <strong className="text-slate-200">{viewedKhata.end_date}</strong>
+                      • {t('khata.endDate')}: <strong className="text-slate-200">{viewedKhata.end_date}</strong>
                     </span>
                   )}
                   {viewedKhata.notes && <span>• {viewedKhata.notes}</span>}
@@ -570,7 +585,7 @@ export const CustomerKhata: React.FC<CustomerKhataProps> = ({ customerId, onNavi
                       className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/30 text-xs font-bold transition-colors"
                     >
                       <Plus className="w-3.5 h-3.5" />
-                      <span>Add Advance</span>
+                      <span>{t('khata.addAdvance')}</span>
                     </button>
 
                     <button
@@ -578,7 +593,7 @@ export const CustomerKhata: React.FC<CustomerKhataProps> = ({ customerId, onNavi
                       className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-semibold transition-colors"
                     >
                       <Edit3 className="w-3.5 h-3.5 text-amber-400" />
-                      <span>Edit Khata &amp; Stocks</span>
+                      <span>{t('khata.editKhata')}</span>
                     </button>
 
                     <button
@@ -586,10 +601,12 @@ export const CustomerKhata: React.FC<CustomerKhataProps> = ({ customerId, onNavi
                       className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-rose-600/15 hover:bg-rose-600/25 text-rose-300 border border-rose-500/30 text-xs font-semibold transition-colors"
                     >
                       <XCircle className="w-3.5 h-3.5" />
-                      <span>Write Off / Close / Restart</span>
+                      <span>{t('khata.closeRestart')}</span>
                     </button>
                   </>
                 )}
+
+                <PaperSizeToggle value={paperSize} onChange={setPaperSize} />
 
                 <button
                   onClick={() => handleShareKhataPdf(viewedKhata)}
@@ -597,7 +614,7 @@ export const CustomerKhata: React.FC<CustomerKhataProps> = ({ customerId, onNavi
                   className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold shadow-md transition-colors disabled:opacity-50"
                 >
                   <Share2 className="w-3.5 h-3.5" />
-                  <span>{sharingPdf ? 'Generating...' : 'Share Hisab PDF'}</span>
+                  <span>{sharingPdf ? t('common.generatingPdf') : t('khata.shareHisabPdf')}</span>
                 </button>
 
                 <button
@@ -613,7 +630,7 @@ export const CustomerKhata: React.FC<CustomerKhataProps> = ({ customerId, onNavi
                   target="_blank"
                   rel="noopener noreferrer"
                   className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition-colors"
-                  title="Send text summary on WhatsApp"
+                  title={t('khata.whatsappTitle')}
                 >
                   <MessageCircle className="w-3.5 h-3.5" />
                   <span>WhatsApp</span>
@@ -625,19 +642,19 @@ export const CustomerKhata: React.FC<CustomerKhataProps> = ({ customerId, onNavi
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
               <div className="p-4 bg-slate-950/70 rounded-xl border border-slate-800">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
-                  Advance + Opening Credit
+                  {t('khata.advanceOpeningCredit')}
                 </span>
                 <div className="text-xl font-black text-white mt-1">
                   ₹{viewedKhata.total_advance.toLocaleString('en-IN')}
                 </div>
                 <div className="text-[11px] text-slate-400 mt-1 space-x-2">
-                  <span>Init: ₹{viewedKhata.initial_advance.toLocaleString('en-IN')}</span>
+                  <span>{t('khata.initLabel', { amt: viewedKhata.initial_advance.toLocaleString('en-IN') })}</span>
                   {viewedKhata.additional_advance > 0 && (
-                    <span>+ Top-up: ₹{viewedKhata.additional_advance.toLocaleString('en-IN')}</span>
+                    <span>{t('khata.topUpLabel', { amt: viewedKhata.additional_advance.toLocaleString('en-IN') })}</span>
                   )}
                   {viewedKhata.carried_forward_amount !== 0 && (
                     <span className="text-amber-300">
-                      (Carry Fwd: ₹{viewedKhata.carried_forward_amount.toLocaleString('en-IN')})
+                      {t('khata.carryFwdLabel', { amt: viewedKhata.carried_forward_amount.toLocaleString('en-IN') })}
                     </span>
                   )}
                 </div>
@@ -645,23 +662,23 @@ export const CustomerKhata: React.FC<CustomerKhataProps> = ({ customerId, onNavi
 
               <div className="p-4 bg-slate-950/70 rounded-xl border border-slate-800">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-amber-400 block">
-                  Total Used in Bills
+                  {t('khata.usedAmount')}
                 </span>
                 <div className="text-xl font-black text-amber-300 mt-1">
                   ₹{viewedKhata.used_amount.toLocaleString('en-IN')}
                 </div>
                 <div className="text-[11px] text-slate-400 mt-1">
-                  Across {(viewedKhata.bills || []).length} bill{(viewedKhata.bills || []).length === 1 ? '' : 's'} in this Khata
+                  {t('khata.acrossBills', { count: (viewedKhata.bills || []).length })}
                 </div>
               </div>
 
               <div className="p-4 bg-slate-950/70 rounded-xl border border-slate-800">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
                   {viewedKhata.status === 'closed'
-                    ? 'Closing Balance'
+                    ? t('khata.closingBalance')
                     : viewedKhata.remaining_amount < 0
-                      ? 'Overused / Due from Party'
-                      : 'Remaining Khata Balance'}
+                      ? t('khata.overusedFromParty')
+                      : t('khata.remainingBalance')}
                 </span>
                 <div className={`text-xl font-black mt-1 ${getBalanceTone(viewedKhata.remaining_amount)}`}>
                   {viewedKhata.remaining_amount < 0 ? '-' : ''}₹
@@ -670,27 +687,27 @@ export const CustomerKhata: React.FC<CustomerKhataProps> = ({ customerId, onNavi
                 <div className="text-[11px] text-slate-400 mt-1">
                   {viewedKhata.status === 'closed'
                     ? viewedKhata.close_action === 'carried_forward'
-                      ? 'Carried forward to next Khata'
-                      : `Written off: ₹${Math.abs(viewedKhata.written_off_amount || 0).toLocaleString('en-IN')}`
+                      ? t('khata.carriedToNext')
+                      : t('khata.writtenOffLabel', { amt: Math.abs(viewedKhata.written_off_amount || 0).toLocaleString('en-IN') })
                     : viewedKhata.remaining_amount > 0
-                      ? 'Advance credit available for billing'
+                      ? t('khata.creditForBilling')
                       : viewedKhata.remaining_amount < 0
-                        ? 'Customer exceeded advance payment'
-                        : 'Fully balanced (₹0)'}
+                        ? t('khata.exceededAdvance')
+                        : t('khata.fullyBalanced')}
                 </div>
               </div>
 
               <div className="p-4 bg-slate-950/70 rounded-xl border border-slate-800">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
-                  Pre-decided Stock Items
+                  {t('khata.preDecidedStock')}
                 </span>
                 <div className="text-xl font-black text-white mt-1">
                   {(viewedKhata.stock_items || []).length}
                 </div>
                 <div className="text-[11px] text-slate-400 mt-1">
                   {viewedKhata.status === 'active'
-                    ? 'Editable stock quota for this customer'
-                    : `Closed on ${viewedKhata.end_date || '-'}`}
+                    ? t('khata.editableQuota')
+                    : t('khata.closedOn', { date: viewedKhata.end_date || '-' })}
                 </div>
               </div>
             </div>
@@ -702,10 +719,10 @@ export const CustomerKhata: React.FC<CustomerKhataProps> = ({ customerId, onNavi
               <div>
                 <h3 className="text-sm font-bold text-white flex items-center gap-2">
                   <Package className="w-4 h-4 text-amber-400" />
-                  Pre-decided Khata Stock Allocation ({(viewedKhata.stock_items || []).length})
+                  {t('khata.preDecidedStock')} ({(viewedKhata.stock_items || []).length})
                 </h3>
                 <p className="text-xs text-slate-400">
-                  Agreed material quantities for this Khata and live dispatched vs remaining balance.
+                  {t('khata.preDecidedHint')}
                 </p>
               </div>
               {viewedKhata.status === 'active' && (
@@ -714,17 +731,17 @@ export const CustomerKhata: React.FC<CustomerKhataProps> = ({ customerId, onNavi
                   className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-600/20 hover:bg-amber-600/30 text-amber-300 border border-amber-500/30 text-xs font-semibold transition-colors"
                 >
                   <Edit3 className="w-3.5 h-3.5" />
-                  <span>Edit Khata Stocks</span>
+                  <span>{t('khata.editStocksBtn')}</span>
                 </button>
               )}
             </div>
 
             {(viewedKhata.stock_items || []).length === 0 ? (
               <div className="p-6 text-center bg-slate-950/50 border border-dashed border-slate-800 rounded-xl text-xs text-slate-400">
-                No pre-decided stocks added to this Khata.{' '}
+                {t('khata.noStockItems')}{' '}
                 {viewedKhata.status === 'active' && (
                   <button onClick={openEditKhataModal} className="text-amber-400 underline font-semibold ml-1">
-                    Add pre-decided stocks
+                    {t('khata.addPreDecidedLink')}
                   </button>
                 )}
               </div>
@@ -733,11 +750,11 @@ export const CustomerKhata: React.FC<CustomerKhataProps> = ({ customerId, onNavi
                 <table className="w-full text-left text-xs">
                   <thead>
                     <tr className="border-b border-slate-800 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
-                      <th className="py-2.5 px-3">Product &amp; Variant</th>
-                      <th className="py-2.5 px-3 text-right">Pre-decided Rate</th>
-                      <th className="py-2.5 px-3 text-right">Allocated Stock</th>
-                      <th className="py-2.5 px-3 text-right">Used in Bills</th>
-                      <th className="py-2.5 px-3 text-right">Remaining Stock</th>
+                      <th className="py-2.5 px-3">{t('khata.productVariant')}</th>
+                      <th className="py-2.5 px-3 text-right">{t('khata.preDecidedRate')}</th>
+                      <th className="py-2.5 px-3 text-right">{t('khata.allocated')}</th>
+                      <th className="py-2.5 px-3 text-right">{t('khata.used')}</th>
+                      <th className="py-2.5 px-3 text-right">{t('khata.left')}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-800/60">
@@ -760,7 +777,7 @@ export const CustomerKhata: React.FC<CustomerKhataProps> = ({ customerId, onNavi
                           </td>
                           <td className="py-2.5 px-3 text-right font-bold text-white whitespace-nowrap">
                             {isOpenQty ? (
-                              <span className="text-slate-400 font-normal italic">Optional / Open</span>
+                              <span className="text-slate-400 font-normal italic">{t('khata.openOptional')}</span>
                             ) : (
                               `${st.allocated_quantity!.toLocaleString('en-IN')} ${st.unit}`
                             )}
@@ -771,15 +788,15 @@ export const CustomerKhata: React.FC<CustomerKhataProps> = ({ customerId, onNavi
                           <td className="py-2.5 px-3 text-right whitespace-nowrap">
                             {remQty === null ? (
                               <span className="font-semibold px-2 py-0.5 rounded bg-indigo-500/15 text-indigo-300">
-                                Open (Rate Fixed)
+                                {t('khata.openRateFixed')}
                               </span>
                             ) : (
                               <span
                                 className={`font-bold px-2 py-0.5 rounded ${remQty > 0
-                                  ? 'bg-emerald-500/15 text-emerald-300'
-                                  : remQty < 0
-                                    ? 'bg-rose-500/15 text-rose-300'
-                                    : 'bg-slate-800 text-slate-300'
+                                    ? 'bg-emerald-500/15 text-emerald-300'
+                                    : remQty < 0
+                                      ? 'bg-rose-500/15 text-rose-300'
+                                      : 'bg-slate-800 text-slate-300'
                                   }`}
                               >
                                 {remQty.toLocaleString('en-IN')} {st.unit}
@@ -801,10 +818,10 @@ export const CustomerKhata: React.FC<CustomerKhataProps> = ({ customerId, onNavi
               <div>
                 <h3 className="text-sm font-bold text-white flex items-center gap-2">
                   <Receipt className="w-4 h-4 text-amber-400" />
-                  Bills Under Khata {viewedKhata.khata_number} ({filteredBills.length})
+                  {t('khata.billsInKhata')} {viewedKhata.khata_number} ({filteredBills.length})
                 </h3>
                 <p className="text-xs text-slate-400">
-                  All bills settled from this Khata since {viewedKhata.start_date}. Filter dates or download/share a separate PDF Hisab.
+                  {t('khata.billsSince', { date: viewedKhata.start_date })}
                 </p>
               </div>
 
@@ -814,15 +831,15 @@ export const CustomerKhata: React.FC<CustomerKhataProps> = ({ customerId, onNavi
                   value={billFromDate}
                   onChange={e => setBillFromDate(e.target.value)}
                   className="px-2.5 py-1.5 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white"
-                  title="Filter bills from date"
+                  title={t('roz.fromDate')}
                 />
-                <span className="text-slate-500 text-xs">to</span>
+                <span className="text-slate-500 text-xs">{t('khata.toWord')}</span>
                 <input
                   type="date"
                   value={billToDate}
                   onChange={e => setBillToDate(e.target.value)}
                   className="px-2.5 py-1.5 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white"
-                  title="Filter bills to date"
+                  title={t('roz.toDate')}
                 />
                 {(billFromDate || billToDate) && (
                   <button
@@ -832,7 +849,7 @@ export const CustomerKhata: React.FC<CustomerKhataProps> = ({ customerId, onNavi
                     }}
                     className="text-xs text-amber-400 underline"
                   >
-                    Clear
+                    {t('khata.clearBtn')}
                   </button>
                 )}
               </div>
@@ -840,19 +857,19 @@ export const CustomerKhata: React.FC<CustomerKhataProps> = ({ customerId, onNavi
 
             {filteredBills.length === 0 ? (
               <div className="p-8 text-center bg-slate-950/50 border border-slate-800 rounded-xl text-xs text-slate-400">
-                No bills recorded under this Khata{billFromDate || billToDate ? ' for the selected date range' : ' yet'}.
+                {billFromDate || billToDate ? t('khata.noBillsInRange') : t('khata.noBillsInKhata')}
               </div>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs min-w-[650px]">
                   <thead>
                     <tr className="border-b border-slate-800 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
-                      <th className="py-2.5 px-3">Bill No.</th>
-                      <th className="py-2.5 px-3">Date</th>
-                      <th className="py-2.5 px-3">Material Items</th>
-                      <th className="py-2.5 px-3 text-right">Bill Amount</th>
-                      <th className="py-2.5 px-3 text-right">Khata Bal. After</th>
-                      <th className="py-2.5 px-3 text-right">View</th>
+                      <th className="py-2.5 px-3">{t('common.billNo')}</th>
+                      <th className="py-2.5 px-3">{t('common.date')}</th>
+                      <th className="py-2.5 px-3">{t('khata.materialItemsCol')}</th>
+                      <th className="py-2.5 px-3 text-right">{t('khata.billAmountCol')}</th>
+                      <th className="py-2.5 px-3 text-right">{t('khata.khataBalAfterCol')}</th>
+                      <th className="py-2.5 px-3 text-right">{t('common.view')}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-800/60">
@@ -893,7 +910,7 @@ export const CustomerKhata: React.FC<CustomerKhataProps> = ({ customerId, onNavi
                             <button
                               onClick={() => onNavigate('bill-detail', b.id)}
                               className="p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800"
-                              title="Open Invoice"
+                              title={t('khata.openInvoiceTitle')}
                             >
                               <Eye className="w-4 h-4" />
                             </button>
@@ -905,7 +922,7 @@ export const CustomerKhata: React.FC<CustomerKhataProps> = ({ customerId, onNavi
                   <tfoot>
                     <tr className="border-t border-slate-700 bg-slate-950/60 font-bold">
                       <td colSpan={3} className="py-2.5 px-3 text-slate-300">
-                        Total ({filteredBills.length} bill{filteredBills.length === 1 ? '' : 's'})
+                        {t('khata.totalBillsFooter', { count: filteredBills.length })}
                       </td>
                       <td className="py-2.5 px-3 text-right text-amber-300">
                         ₹{filteredBillsTotal.toLocaleString('en-IN')}
@@ -922,23 +939,23 @@ export const CustomerKhata: React.FC<CustomerKhataProps> = ({ customerId, onNavi
           <div className="p-5 bg-slate-900 border border-slate-800 rounded-2xl shadow-xl space-y-3">
             <h3 className="text-sm font-bold text-white flex items-center gap-2">
               <History className="w-4 h-4 text-emerald-400" />
-              Khata Advance &amp; Ledger Activity ({(viewedKhata.transactions || []).length})
+              {t('khata.transactionsLog')} ({(viewedKhata.transactions || []).length})
             </h3>
 
             {(viewedKhata.transactions || []).length === 0 ? (
               <div className="p-6 text-center text-xs text-slate-500">
-                No ledger activity recorded yet.
+                {t('khata.noTransactions')}
               </div>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
                   <thead>
                     <tr className="border-b border-slate-800 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
-                      <th className="py-2 px-3">Date</th>
-                      <th className="py-2 px-3">Type</th>
-                      <th className="py-2 px-3">Particulars / Notes</th>
-                      <th className="py-2 px-3 text-right">Amount</th>
-                      <th className="py-2 px-3 text-right">Balance After</th>
+                      <th className="py-2 px-3">{t('common.date')}</th>
+                      <th className="py-2 px-3">{t('roz.entryType')}</th>
+                      <th className="py-2 px-3">{t('roz.particularsNotesCol')}</th>
+                      <th className="py-2 px-3 text-right">{t('common.amount')}</th>
+                      <th className="py-2 px-3 text-right">{t('khata.balanceAfter')}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-800/60">
@@ -947,13 +964,13 @@ export const CustomerKhata: React.FC<CustomerKhataProps> = ({ customerId, onNavi
                         <td className="py-2 px-3 text-slate-300 whitespace-nowrap">{tx.date}</td>
                         <td className="py-2 px-3 whitespace-nowrap">
                           <span className="px-2 py-0.5 rounded bg-slate-800 text-slate-300 text-[10px] font-semibold uppercase">
-                            {tx.type.replace(/_/g, ' ')}
+                            {tKhataTxType(tx.type)}
                           </span>
                         </td>
                         <td className="py-2 px-3 text-slate-300">
                           {tx.notes || '-'}
                           {tx.payment_mode && tx.payment_mode !== 'Khata' && (
-                            <span className="ml-2 text-[10px] text-slate-500">({tx.payment_mode})</span>
+                            <span className="ml-2 text-[10px] text-slate-500">({tPaymentMode(tx.payment_mode)})</span>
                           )}
                         </td>
                         <td
@@ -980,16 +997,16 @@ export const CustomerKhata: React.FC<CustomerKhataProps> = ({ customerId, onNavi
         <div>
           <h3 className="text-sm font-bold text-white flex items-center gap-2">
             <Archive className="w-4 h-4 text-indigo-400" />
-            Past &amp; Closed Khatas Archive ({pastKhatas.length})
+            {t('khata.pastArchiveTitle')} ({pastKhatas.length})
           </h3>
           <p className="text-xs text-slate-400 mt-0.5">
-            Historical Khatas from previous months (cleared, written off, overused, or carried forward). Open any past Khata to view all its bills and export its PDF.
+            {t('khata.pastArchiveSub')}
           </p>
         </div>
 
         {pastKhatas.length === 0 ? (
           <div className="p-6 text-center bg-slate-950/40 border border-slate-800 rounded-xl text-xs text-slate-500">
-            No closed or archived Khatas yet for this customer.
+            {t('khata.noClosedArchive')}
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -1000,8 +1017,8 @@ export const CustomerKhata: React.FC<CustomerKhataProps> = ({ customerId, onNavi
                 <div
                   key={pk.id}
                   className={`p-4 rounded-xl border transition-all ${isSelected
-                    ? 'bg-indigo-950/30 border-indigo-500/60'
-                    : 'bg-slate-950/60 border-slate-800 hover:border-slate-700'
+                      ? 'bg-indigo-950/30 border-indigo-500/60'
+                      : 'bg-slate-950/60 border-slate-800 hover:border-slate-700'
                     }`}
                 >
                   <div className="flex items-start justify-between gap-2">
@@ -1013,26 +1030,26 @@ export const CustomerKhata: React.FC<CustomerKhataProps> = ({ customerId, onNavi
                         <span className="text-xs font-bold text-white">{pk.title}</span>
                       </div>
                       <div className="text-[11px] text-slate-400 mt-0.5">
-                        {pk.start_date} &rarr; {pk.end_date || '-'} • {(pk.bills || []).length} bill(s)
+                        {pk.start_date} &rarr; {pk.end_date || '-'} • {t('khata.acrossBills', { count: (pk.bills || []).length })}
                       </div>
                     </div>
 
                     <span className="px-2 py-0.5 rounded bg-slate-800 border border-slate-700 text-[10px] font-semibold text-slate-300 uppercase">
-                      {pk.close_action?.replace(/_/g, ' ') || 'Closed'}
+                      {pk.close_action ? tCloseAction(pk.close_action) : t('common.closed')}
                     </span>
                   </div>
 
                   <div className="grid grid-cols-3 gap-2 mt-3 pt-3 border-t border-slate-800/80 text-[11px]">
                     <div>
-                      <span className="text-slate-500 block">Advance</span>
+                      <span className="text-slate-500 block">{t('khata.initialAdvance')}</span>
                       <span className="font-bold text-slate-200">₹{pk.total_advance.toLocaleString('en-IN')}</span>
                     </div>
                     <div>
-                      <span className="text-slate-500 block">Used</span>
+                      <span className="text-slate-500 block">{t('khata.used')}</span>
                       <span className="font-bold text-amber-300">₹{pk.used_amount.toLocaleString('en-IN')}</span>
                     </div>
                     <div>
-                      <span className="text-slate-500 block">Closing Bal.</span>
+                      <span className="text-slate-500 block">{t('khata.closingBalance')}</span>
                       <span className={`font-bold ${getBalanceTone(closingBal)}`}>
                         {closingBal < 0 ? '-' : ''}₹{Math.abs(closingBal).toLocaleString('en-IN')}
                       </span>
@@ -1040,7 +1057,7 @@ export const CustomerKhata: React.FC<CustomerKhataProps> = ({ customerId, onNavi
                   </div>
 
                   {pk.close_notes && (
-                    <div className="text-[11px] text-slate-400 mt-2 italic">Note: {pk.close_notes}</div>
+                    <div className="text-[11px] text-slate-400 mt-2 italic">{t('khata.notePrefix')} {pk.close_notes}</div>
                   )}
 
                   <div className="flex items-center justify-end gap-2 mt-3">
@@ -1049,7 +1066,7 @@ export const CustomerKhata: React.FC<CustomerKhataProps> = ({ customerId, onNavi
                       className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-300 text-[11px] font-semibold flex items-center gap-1"
                     >
                       <Share2 className="w-3 h-3" />
-                      <span>Share PDF</span>
+                      <span>{t('khata.sharePdf')}</span>
                     </button>
                     <button
                       onClick={() => {
@@ -1060,7 +1077,7 @@ export const CustomerKhata: React.FC<CustomerKhataProps> = ({ customerId, onNavi
                       }}
                       className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-[11px] font-bold"
                     >
-                      {isSelected ? 'Viewing Now' : 'View Hisab & Bills'}
+                      {isSelected ? t('khata.viewingNow') : t('khata.viewHisabBills')}
                     </button>
                   </div>
                 </div>
@@ -1077,10 +1094,12 @@ export const CustomerKhata: React.FC<CustomerKhataProps> = ({ customerId, onNavi
             <div className="flex items-center justify-between px-6 py-4 border-b border-slate-800 bg-slate-800/40">
               <div>
                 <h3 className="text-base font-bold text-white">
-                  {khataFormMode === 'create' ? `Open New Khata for ${customer.name}` : `Edit Khata & Pre-decided Stocks`}
+                  {khataFormMode === 'create'
+                    ? t('khata.modalNewFor', { name: customer.name })
+                    : t('khata.editStocksModalTitle')}
                 </h3>
                 <p className="text-xs text-slate-400">
-                  Pre-decide products &amp; fixed rates (quantity is optional) and record advance payment for this customer.
+                  {t('khata.preDecidedModalSub')}
                 </p>
               </div>
               <button
@@ -1095,19 +1114,19 @@ export const CustomerKhata: React.FC<CustomerKhataProps> = ({ customerId, onNavi
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div className="sm:col-span-2">
                   <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
-                    Khata Title / Site Name
+                    {t('khata.khataTitle')}
                   </label>
                   <input
                     type="text"
                     value={formTitle}
                     onChange={e => setFormTitle(e.target.value)}
-                    placeholder="e.g. Block-A Construction Khata"
+                    placeholder={t('khata.khataTitlePlaceholder')}
                     className="w-full px-3.5 py-2 bg-slate-950 border border-slate-700 rounded-xl text-sm text-white focus:outline-hidden focus:border-amber-500"
                   />
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
-                    Start Date
+                    {t('khata.startDate')}
                   </label>
                   <input
                     type="date"
@@ -1123,7 +1142,7 @@ export const CustomerKhata: React.FC<CustomerKhataProps> = ({ customerId, onNavi
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 bg-slate-950/70 border border-slate-800 rounded-xl">
                   <div>
                     <label className="block text-xs font-semibold text-emerald-300 uppercase tracking-wider mb-1.5">
-                      Advance Payment Amount (₹)
+                      {t('khata.advanceAmount')}
                     </label>
                     <div className="relative">
                       <span className="absolute inset-y-0 left-0 pl-3 flex items-center text-sm text-slate-400">₹</span>
@@ -1133,24 +1152,24 @@ export const CustomerKhata: React.FC<CustomerKhataProps> = ({ customerId, onNavi
                         min="0"
                         value={formInitialAdvance}
                         onChange={e => setFormInitialAdvance(e.target.value)}
-                        placeholder="e.g. 100000"
+                        placeholder="100000"
                         className="w-full pl-8 pr-3.5 py-2 bg-slate-900 border border-slate-700 rounded-xl text-sm font-bold text-emerald-400 focus:outline-hidden focus:border-emerald-500"
                       />
                     </div>
                   </div>
                   <div>
                     <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
-                      Advance Payment Mode
+                      {t('bill.paymentModeLabel')}
                     </label>
                     <select
                       value={formPaymentMode}
                       onChange={e => setFormPaymentMode(e.target.value)}
                       className="w-full px-3.5 py-2 bg-slate-900 border border-slate-700 rounded-xl text-sm text-white focus:outline-hidden focus:border-amber-500"
                     >
-                      <option value="Cash">Cash</option>
-                      <option value="UPI">UPI / QR</option>
-                      <option value="Bank Transfer/NEFT">Bank Transfer (NEFT/RTGS)</option>
-                      <option value="Cheque">Cheque</option>
+                      <option value="Cash">{tPaymentMode('Cash')}</option>
+                      <option value="UPI">{tPaymentMode('UPI')}</option>
+                      <option value="Bank Transfer/NEFT">{tPaymentMode('Bank Transfer/NEFT')}</option>
+                      <option value="Cheque">{tPaymentMode('Cheque')}</option>
                     </select>
                   </div>
                 </div>
@@ -1160,7 +1179,7 @@ export const CustomerKhata: React.FC<CustomerKhataProps> = ({ customerId, onNavi
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
                   <label className="text-xs font-bold text-amber-300 uppercase tracking-wider">
-                    Pre-decided Stocks / Products in Khata
+                    {t('khata.stockItemsSection')}
                   </label>
                   <button
                     type="button"
@@ -1168,13 +1187,13 @@ export const CustomerKhata: React.FC<CustomerKhataProps> = ({ customerId, onNavi
                     className="flex items-center gap-1 px-3 py-1.5 rounded-xl bg-amber-600/20 hover:bg-amber-600/30 text-amber-300 border border-amber-500/30 text-xs font-semibold"
                   >
                     <Plus className="w-3.5 h-3.5" />
-                    <span>Add Stock Item</span>
+                    <span>{t('khata.addStockItem')}</span>
                   </button>
                 </div>
 
                 {formStocks.length === 0 ? (
                   <div className="p-4 text-center bg-slate-950/60 border border-dashed border-slate-800 rounded-xl text-xs text-slate-400">
-                    No pre-decided stock rows added. Click &quot;Add Stock Item&quot; to allocate materials.
+                    {t('khata.noStockRowsHint')}
                   </div>
                 ) : (
                   <div className="space-y-2.5">
@@ -1191,7 +1210,7 @@ export const CustomerKhata: React.FC<CustomerKhataProps> = ({ customerId, onNavi
                         >
                           <div className="sm:col-span-4">
                             <label className="text-[10px] text-slate-400 uppercase font-semibold block mb-1">
-                              Product
+                              {t('bill.selectProduct')}
                             </label>
                             <select
                               value={row.productId}
@@ -1209,7 +1228,7 @@ export const CustomerKhata: React.FC<CustomerKhataProps> = ({ customerId, onNavi
 
                           <div className="sm:col-span-3">
                             <label className="text-[10px] text-slate-400 uppercase font-semibold block mb-1">
-                              Variant
+                              {t('bill.selectVariant')}
                             </label>
                             <select
                               value={row.variant_id}
@@ -1227,7 +1246,7 @@ export const CustomerKhata: React.FC<CustomerKhataProps> = ({ customerId, onNavi
 
                           <div className="sm:col-span-2">
                             <label className="text-[10px] text-slate-400 uppercase font-semibold block mb-1">
-                              Qty ({currentVar?.unit || ''}) Opt.
+                              {t('khata.qtyOptLabel', { unit: currentVar?.unit || '' })}
                             </label>
                             <input
                               type="number"
@@ -1242,19 +1261,19 @@ export const CustomerKhata: React.FC<CustomerKhataProps> = ({ customerId, onNavi
                                   return next;
                                 });
                               }}
-                              placeholder="Optional"
+                              placeholder={t('khata.optionalPlaceholder')}
                               className="w-full px-2.5 py-2 bg-slate-900 border border-slate-700 rounded-lg text-xs font-bold text-white placeholder-slate-500"
                             />
                             {hasUsed && (
                               <span className="text-[10px] text-amber-400 block mt-0.5">
-                                Used: {row.used_quantity}
+                                {t('khata.usedInline')} {row.used_quantity}
                               </span>
                             )}
                           </div>
 
                           <div className="sm:col-span-2">
                             <label className="text-[10px] text-slate-400 uppercase font-semibold block mb-1">
-                              Rate (₹)
+                              {t('common.rate')} (₹)
                             </label>
                             <input
                               type="number"
@@ -1279,7 +1298,7 @@ export const CustomerKhata: React.FC<CustomerKhataProps> = ({ customerId, onNavi
                               disabled={hasUsed}
                               onClick={() => setFormStocks(prev => prev.filter((_, i) => i !== idx))}
                               className="p-2 text-slate-500 hover:text-rose-400 rounded-lg disabled:opacity-30"
-                              title={hasUsed ? 'Already used in bills; adjust qty instead' : 'Remove item'}
+                              title={hasUsed ? t('khata.alreadyUsedNote') : t('bill.removeItem')}
                             >
                               <Trash2 className="w-4 h-4" />
                             </button>
@@ -1293,13 +1312,13 @@ export const CustomerKhata: React.FC<CustomerKhataProps> = ({ customerId, onNavi
 
               <div>
                 <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
-                  Notes (Optional)
+                  {t('common.notes')} ({t('common.optional')})
                 </label>
                 <input
                   type="text"
                   value={formNotes}
                   onChange={e => setFormNotes(e.target.value)}
-                  placeholder="Agreement terms or site reference..."
+                  placeholder={t('khata.agreementNotePlaceholder')}
                   className="w-full px-3.5 py-2 bg-slate-950 border border-slate-700 rounded-xl text-sm text-white"
                 />
               </div>
@@ -1310,14 +1329,18 @@ export const CustomerKhata: React.FC<CustomerKhataProps> = ({ customerId, onNavi
                   onClick={() => setIsKhataFormOpen(false)}
                   className="px-4 py-2 rounded-xl bg-slate-800 text-xs font-semibold text-slate-300"
                 >
-                  Cancel
+                  {t('common.cancel')}
                 </button>
                 <button
                   type="submit"
                   disabled={savingKhataForm}
                   className="px-5 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold disabled:opacity-50"
                 >
-                  {savingKhataForm ? 'Saving...' : khataFormMode === 'create' ? 'Create Khata' : 'Save Changes'}
+                  {savingKhataForm
+                    ? t('common.saving')
+                    : khataFormMode === 'create'
+                      ? t('khata.createKhataBtn')
+                      : t('khata.saveChangesBtn')}
                 </button>
               </div>
             </form>
@@ -1332,7 +1355,7 @@ export const CustomerKhata: React.FC<CustomerKhataProps> = ({ customerId, onNavi
             <div className="flex items-center justify-between px-6 py-4 border-b border-slate-800">
               <h3 className="text-base font-bold text-white flex items-center gap-2">
                 <IndianRupee className="w-4 h-4 text-emerald-400" />
-                Add Advance to {activeKhata.khata_number}
+                {t('khata.addAdvanceSub', { khataNo: activeKhata.khata_number })}
               </h3>
               <button
                 onClick={() => setIsAdvanceModalOpen(false)}
@@ -1344,7 +1367,7 @@ export const CustomerKhata: React.FC<CustomerKhataProps> = ({ customerId, onNavi
 
             <form onSubmit={handleAddAdvanceSubmit} className="p-6 space-y-4">
               <div className="p-3 bg-slate-950 border border-slate-800 rounded-xl flex justify-between text-xs">
-                <span className="text-slate-400">Current Khata Balance:</span>
+                <span className="text-slate-400">{t('bill.currentBalance')}</span>
                 <span className={`font-bold ${getBalanceTone(activeKhata.remaining_amount)}`}>
                   {activeKhata.remaining_amount < 0 ? '-' : ''}₹
                   {Math.abs(activeKhata.remaining_amount).toLocaleString('en-IN')}
@@ -1353,7 +1376,7 @@ export const CustomerKhata: React.FC<CustomerKhataProps> = ({ customerId, onNavi
 
               <div>
                 <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1">
-                  Advance Deposit Amount (₹) *
+                  {t('khata.advDepositLabel')} *
                 </label>
                 <input
                   type="number"
@@ -1362,7 +1385,7 @@ export const CustomerKhata: React.FC<CustomerKhataProps> = ({ customerId, onNavi
                   required
                   value={advAmount}
                   onChange={e => setAdvAmount(e.target.value)}
-                  placeholder="Enter amount"
+                  placeholder={t('khata.enterAmountPlaceholder')}
                   className="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-700 rounded-xl text-sm font-bold text-emerald-400 focus:outline-hidden focus:border-emerald-500"
                   autoFocus
                 />
@@ -1371,7 +1394,7 @@ export const CustomerKhata: React.FC<CustomerKhataProps> = ({ customerId, onNavi
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1">
-                    Date
+                    {t('common.date')}
                   </label>
                   <input
                     type="date"
@@ -1382,30 +1405,30 @@ export const CustomerKhata: React.FC<CustomerKhataProps> = ({ customerId, onNavi
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1">
-                    Mode
+                    {t('common.mode')}
                   </label>
                   <select
                     value={advMode}
                     onChange={e => setAdvMode(e.target.value)}
                     className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white"
                   >
-                    <option value="Cash">Cash</option>
-                    <option value="UPI">UPI</option>
-                    <option value="Bank Transfer/NEFT">Bank Transfer/NEFT</option>
-                    <option value="Cheque">Cheque</option>
+                    <option value="Cash">{tPaymentMode('Cash')}</option>
+                    <option value="UPI">{tPaymentMode('UPI')}</option>
+                    <option value="Bank Transfer/NEFT">{tPaymentMode('Bank Transfer/NEFT')}</option>
+                    <option value="Cheque">{tPaymentMode('Cheque')}</option>
                   </select>
                 </div>
               </div>
 
               <div>
                 <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1">
-                  Notes (Optional)
+                  {t('common.notes')} ({t('common.optional')})
                 </label>
                 <input
                   type="text"
                   value={advNotes}
                   onChange={e => setAdvNotes(e.target.value)}
-                  placeholder="e.g. Second advance installment"
+                  placeholder={t('khata.defaultAdvanceNote')}
                   className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white"
                 />
               </div>
@@ -1416,14 +1439,14 @@ export const CustomerKhata: React.FC<CustomerKhataProps> = ({ customerId, onNavi
                   onClick={() => setIsAdvanceModalOpen(false)}
                   className="px-4 py-2 rounded-xl bg-slate-800 text-xs text-slate-300"
                 >
-                  Cancel
+                  {t('common.cancel')}
                 </button>
                 <button
                   type="submit"
                   disabled={savingAdvance}
                   className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold disabled:opacity-50"
                 >
-                  {savingAdvance ? 'Adding...' : 'Add Advance Deposit'}
+                  {savingAdvance ? t('common.saving') : t('khata.addAdvanceBtn')}
                 </button>
               </div>
             </form>
@@ -1439,10 +1462,10 @@ export const CustomerKhata: React.FC<CustomerKhataProps> = ({ customerId, onNavi
               <div>
                 <h3 className="text-base font-bold text-white flex items-center gap-2">
                   <XCircle className="w-4 h-4 text-rose-400" />
-                  Write Off / Close / Restart Khata
+                  {t('khata.modalCloseTitle')}
                 </h3>
                 <p className="text-xs text-slate-400">
-                  Settle {activeKhata.khata_number} and optionally start a fresh Khata from a new date.
+                  {t('khata.closeSubtitle', { khataNo: activeKhata.khata_number })}
                 </p>
               </div>
               <button
@@ -1458,10 +1481,13 @@ export const CustomerKhata: React.FC<CustomerKhataProps> = ({ customerId, onNavi
               <div className="p-4 bg-slate-950 border border-slate-800 rounded-xl flex items-center justify-between">
                 <div>
                   <span className="text-[11px] uppercase font-bold text-slate-400 block">
-                    Current Khata Remaining Balance
+                    {t('khata.remainingBalance')}
                   </span>
                   <span className="text-xs text-slate-400">
-                    Used ₹{activeKhata.used_amount.toLocaleString('en-IN')} of ₹{activeKhata.total_advance.toLocaleString('en-IN')}
+                    {t('khata.usedOfTotal', {
+                      used: activeKhata.used_amount.toLocaleString('en-IN'),
+                      total: activeKhata.total_advance.toLocaleString('en-IN'),
+                    })}
                   </span>
                 </div>
                 <span className={`text-xl font-black ${getBalanceTone(activeKhata.remaining_amount)}`}>
@@ -1479,13 +1505,13 @@ export const CustomerKhata: React.FC<CustomerKhataProps> = ({ customerId, onNavi
                     setBalanceDisposition(activeKhata.remaining_amount !== 0 ? 'carried_forward' : 'settled_zero');
                   }}
                   className={`p-3 rounded-xl border text-left transition-all ${closeActionType === 'close_and_restart'
-                    ? 'bg-amber-600/20 border-amber-500 text-white'
-                    : 'bg-slate-950 border-slate-800 text-slate-400'
+                      ? 'bg-amber-600/20 border-amber-500 text-white'
+                      : 'bg-slate-950 border-slate-800 text-slate-400'
                     }`}
                 >
-                  <div className="text-xs font-bold">Close &amp; Start From New Date</div>
+                  <div className="text-xs font-bold">{t('khata.actionCloseRestart')}</div>
                   <div className="text-[11px] opacity-80 mt-0.5">
-                    Archive old bills &amp; start fresh Khata from selected date
+                    {t('khata.closeRestartDesc')}
                   </div>
                 </button>
 
@@ -1496,13 +1522,13 @@ export const CustomerKhata: React.FC<CustomerKhataProps> = ({ customerId, onNavi
                     setBalanceDisposition('written_off');
                   }}
                   className={`p-3 rounded-xl border text-left transition-all ${closeActionType === 'close_only'
-                    ? 'bg-rose-600/20 border-rose-500 text-white'
-                    : 'bg-slate-950 border-slate-800 text-slate-400'
+                      ? 'bg-rose-600/20 border-rose-500 text-white'
+                      : 'bg-slate-950 border-slate-800 text-slate-400'
                     }`}
                 >
-                  <div className="text-xs font-bold">Write Off / Close Over</div>
+                  <div className="text-xs font-bold">{t('khata.actionCloseOnly')}</div>
                   <div className="text-[11px] opacity-80 mt-0.5">
-                    Close this Khata completely and archive it
+                    {t('khata.closeOnlyDesc')}
                   </div>
                 </button>
               </div>
@@ -1510,7 +1536,7 @@ export const CustomerKhata: React.FC<CustomerKhataProps> = ({ customerId, onNavi
               {/* Remaining Money Handling */}
               <div className="space-y-2">
                 <label className="block text-xs font-bold text-slate-300 uppercase tracking-wider">
-                  Remaining Balance Handling (₹{Math.abs(activeKhata.remaining_amount).toLocaleString('en-IN')})
+                  {t('khata.balanceHandling')} (₹{Math.abs(activeKhata.remaining_amount).toLocaleString('en-IN')})
                 </label>
 
                 {closeActionType === 'close_and_restart' && (
@@ -1524,11 +1550,13 @@ export const CustomerKhata: React.FC<CustomerKhataProps> = ({ customerId, onNavi
                     />
                     <div className="text-xs">
                       <div className="font-bold text-emerald-300">
-                        Carry forward remaining balance as new opening balance
+                        {t('khata.carryForwardOption')}
                       </div>
                       <div className="text-[11px] text-slate-400">
-                        New Khata will show {activeKhata.remaining_amount >= 0 ? '+' : '-'}₹
-                        {Math.abs(activeKhata.remaining_amount).toLocaleString('en-IN')} carried forward from {newStartDate}
+                        {t('khata.carryFwdDesc', {
+                          amt: `${activeKhata.remaining_amount >= 0 ? '+' : '-'}₹${Math.abs(activeKhata.remaining_amount).toLocaleString('en-IN')}`,
+                          date: newStartDate,
+                        })}
                       </div>
                     </div>
                   </label>
@@ -1544,11 +1572,14 @@ export const CustomerKhata: React.FC<CustomerKhataProps> = ({ customerId, onNavi
                   />
                   <div className="text-xs">
                     <div className="font-bold text-amber-300">
-                      Write off remaining balance (Settled / Refunded / Forgiven)
+                      {t('khata.writeOffOption')}
                     </div>
                     <div className="text-[11px] text-slate-400">
-                      Records ₹{Math.abs(activeKhata.remaining_amount).toLocaleString('en-IN')} as written off on {closeDate}.
-                      {closeActionType === 'close_and_restart' ? ' New Khata starts at ₹0 + any new advance.' : ''}
+                      {t('khata.writeOffDesc', {
+                        amt: Math.abs(activeKhata.remaining_amount).toLocaleString('en-IN'),
+                        date: closeDate,
+                      })}
+                      {closeActionType === 'close_and_restart' ? ` ${t('khata.newStartsZero')}` : ''}
                     </div>
                   </div>
                 </label>
@@ -1562,9 +1593,9 @@ export const CustomerKhata: React.FC<CustomerKhataProps> = ({ customerId, onNavi
                     className="mt-0.5 text-amber-500"
                   />
                   <div className="text-xs">
-                    <div className="font-bold text-slate-200">Mark as Fully Settled / Over</div>
+                    <div className="font-bold text-slate-200">{t('khata.settledZeroOption')}</div>
                     <div className="text-[11px] text-slate-400">
-                      Marks Khata cleared &amp; closed in archive.
+                      {t('khata.settledZeroDesc')}
                     </div>
                   </div>
                 </label>
@@ -1573,7 +1604,7 @@ export const CustomerKhata: React.FC<CustomerKhataProps> = ({ customerId, onNavi
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1">
-                    Close Date
+                    {t('khata.closeDate')}
                   </label>
                   <input
                     type="date"
@@ -1585,13 +1616,13 @@ export const CustomerKhata: React.FC<CustomerKhataProps> = ({ customerId, onNavi
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1">
-                    Settlement / Write-off Note
+                    {t('khata.settlementNote')}
                   </label>
                   <input
                     type="text"
                     value={closeNotes}
                     onChange={e => setCloseNotes(e.target.value)}
-                    placeholder="e.g. Hisab cleared with party"
+                    placeholder={t('khata.settlementPlaceholder')}
                     className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white"
                   />
                 </div>
@@ -1600,13 +1631,13 @@ export const CustomerKhata: React.FC<CustomerKhataProps> = ({ customerId, onNavi
               {closeActionType === 'close_and_restart' && (
                 <div className="p-4 bg-slate-950/80 border border-amber-500/30 rounded-xl space-y-3">
                   <div className="text-xs font-bold text-amber-300 uppercase tracking-wider">
-                    New Khata Details (Starts From New Date)
+                    {t('khata.newKhataDetails')}
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                       <label className="block text-[11px] font-semibold text-slate-400 mb-1">
-                        New Start Date *
+                        {t('khata.newStartDate')} *
                       </label>
                       <input
                         type="date"
@@ -1618,7 +1649,7 @@ export const CustomerKhata: React.FC<CustomerKhataProps> = ({ customerId, onNavi
                     </div>
                     <div>
                       <label className="block text-[11px] font-semibold text-slate-400 mb-1">
-                        New Khata Title
+                        {t('khata.newKhataTitle')}
                       </label>
                       <input
                         type="text"
@@ -1632,7 +1663,7 @@ export const CustomerKhata: React.FC<CustomerKhataProps> = ({ customerId, onNavi
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                       <label className="block text-[11px] font-semibold text-slate-400 mb-1">
-                        New Advance Paid Today (₹)
+                        {t('khata.newAdvanceToday')}
                       </label>
                       <input
                         type="number"
@@ -1646,17 +1677,17 @@ export const CustomerKhata: React.FC<CustomerKhataProps> = ({ customerId, onNavi
                     </div>
                     <div>
                       <label className="block text-[11px] font-semibold text-slate-400 mb-1">
-                        Payment Mode
+                        {t('bill.paymentModeLabel')}
                       </label>
                       <select
                         value={newPaymentMode}
                         onChange={e => setNewPaymentMode(e.target.value)}
                         className="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-xl text-xs text-white"
                       >
-                        <option value="Cash">Cash</option>
-                        <option value="UPI">UPI</option>
-                        <option value="Bank Transfer/NEFT">Bank Transfer/NEFT</option>
-                        <option value="Cheque">Cheque</option>
+                        <option value="Cash">{tPaymentMode('Cash')}</option>
+                        <option value="UPI">{tPaymentMode('UPI')}</option>
+                        <option value="Bank Transfer/NEFT">{tPaymentMode('Bank Transfer/NEFT')}</option>
+                        <option value="Cheque">{tPaymentMode('Cheque')}</option>
                       </select>
                     </div>
                   </div>
@@ -1668,7 +1699,7 @@ export const CustomerKhata: React.FC<CustomerKhataProps> = ({ customerId, onNavi
                       onChange={e => setCarryForwardStocks(e.target.checked)}
                       className="rounded border-slate-700 text-amber-500"
                     />
-                    <span>Carry forward remaining un-used stock allocations into new Khata</span>
+                    <span>{t('khata.carryForwardStocks')}</span>
                   </label>
                 </div>
               )}
@@ -1679,7 +1710,7 @@ export const CustomerKhata: React.FC<CustomerKhataProps> = ({ customerId, onNavi
                   onClick={() => setIsCloseModalOpen(false)}
                   className="px-4 py-2 rounded-xl bg-slate-800 text-xs text-slate-300"
                 >
-                  Cancel
+                  {t('common.cancel')}
                 </button>
                 <button
                   type="submit"
@@ -1687,10 +1718,10 @@ export const CustomerKhata: React.FC<CustomerKhataProps> = ({ customerId, onNavi
                   className="px-5 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold disabled:opacity-50"
                 >
                   {savingClose
-                    ? 'Processing...'
+                    ? t('common.processing')
                     : closeActionType === 'close_and_restart'
-                      ? 'Close Old & Start New Khata'
-                      : 'Write Off & Close Khata'}
+                      ? t('khata.closeRestartBtn')
+                      : t('khata.closeOnlyBtn')}
                 </button>
               </div>
             </form>

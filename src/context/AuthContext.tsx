@@ -2,6 +2,7 @@ import React, { createContext, useContext, useState, useEffect, useCallback } fr
 import { User } from '../types';
 import { api, getStoredToken, setStoredToken, clearStoredToken } from '../services/api';
 import { useToast } from './ToastContext';
+import { useLanguage } from './LanguageContext';
 
 interface AuthContextType {
   user: User | null;
@@ -21,6 +22,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const { showToast } = useToast();
+  const { t, tServerMessage } = useLanguage();
 
   const fetchCurrentUser = useCallback(async () => {
     const token = getStoredToken();
@@ -56,12 +58,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (data.success && data.token && data.user) {
         setStoredToken(data.token);
         setUser(data.user);
-        showToast(`Welcome back, ${data.user.name || data.user.email}!`, 'success');
+        showToast(t('auth.welcomeBack', { name: data.user.name || data.user.email }), 'success');
         return true;
       }
       return false;
     } catch (err: any) {
-      showToast(err.message || 'Login failed. Please check your credentials.', 'error');
+      showToast(tServerMessage(err.message) || t('auth.loginFailed'), 'error');
       return false;
     }
   };
@@ -72,12 +74,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (data.success && data.token && data.user) {
         setStoredToken(data.token);
         setUser(data.user);
-        showToast('Registration successful! Welcome to the billing portal.', 'success');
+        showToast(t('auth.accountCreated'), 'success');
         return true;
       }
       return false;
     } catch (err: any) {
-      showToast(err.message || 'Registration failed.', 'error');
+      showToast(tServerMessage(err.message) || t('auth.registerFailed'), 'error');
       return false;
     }
   };
@@ -85,16 +87,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const logout = () => {
     clearStoredToken();
     setUser(null);
-    showToast('You have been logged out securely.', 'info');
+    showToast(t('auth.loggedOut'), 'info');
   };
 
   const forgotPassword = async (email: string) => {
     try {
       const res = await api.auth.forgotPassword(email);
-      showToast(res.message, 'success');
+      showToast(tServerMessage(res.message), 'success');
       return res;
     } catch (err: any) {
-      showToast(err.message || 'Error sending password reset request.', 'error');
+      showToast(tServerMessage(err.message) || t('auth.resetRequestFailed'), 'error');
       throw err;
     }
   };
@@ -102,10 +104,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const resetPassword = async (payload: { email: string; code: string; new_password: string }): Promise<boolean> => {
     try {
       const res = await api.auth.resetPassword(payload);
-      showToast(res.message, 'success');
+      showToast(tServerMessage(res.message), 'success');
       return true;
     } catch (err: any) {
-      showToast(err.message || 'Failed to reset password.', 'error');
+      showToast(tServerMessage(err.message) || t('auth.resetFailed'), 'error');
       return false;
     }
   };
@@ -113,10 +115,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const changePassword = async (payload: { current_password: string; new_password: string }): Promise<boolean> => {
     try {
       const res = await api.auth.changePassword(payload);
-      showToast(res.message, 'success');
+      showToast(tServerMessage(res.message), 'success');
       return true;
     } catch (err: any) {
-      showToast(err.message || 'Failed to change password.', 'error');
+      showToast(tServerMessage(err.message) || t('auth.resetFailed'), 'error');
       return false;
     }
   };

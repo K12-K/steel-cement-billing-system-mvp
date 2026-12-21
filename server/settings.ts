@@ -1,5 +1,5 @@
 import { Router, Response } from 'express';
-import { getDatabase, saveDatabase } from './db.js';
+import { getDatabase, saveDatabase, isContentLang, isPaperSize } from './db.js';
 import { AuthRequest } from './auth.js';
 
 export const settingsRouter = Router();
@@ -31,6 +31,9 @@ settingsRouter.put('/', (req: AuthRequest, res: Response) => {
     ifsc_code,
     branch,
     terms_conditions,
+    default_language,
+    default_print_paper_size,
+    default_share_paper_size,
   } = req.body;
 
   const db = getDatabase();
@@ -58,6 +61,13 @@ settingsRouter.put('/', (req: AuthRequest, res: Response) => {
   if (ifsc_code !== undefined) db.settings.ifsc_code = ifsc_code.trim();
   if (branch !== undefined) db.settings.branch = branch.trim();
   if (terms_conditions !== undefined) db.settings.terms_conditions = terms_conditions.trim();
+  if (isContentLang(default_language)) db.settings.default_language = default_language;
+  if (isPaperSize(default_print_paper_size)) {
+    db.settings.default_print_paper_size = default_print_paper_size;
+  }
+  if (isPaperSize(default_share_paper_size)) {
+    db.settings.default_share_paper_size = default_share_paper_size;
+  }
 
   saveDatabase();
 

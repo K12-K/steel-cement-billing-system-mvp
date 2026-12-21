@@ -14,10 +14,13 @@ import { BusinessSettings } from '../types';
 import { api } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
+import { useLanguage } from '../context/LanguageContext';
+import { LanguageSwitcher } from '../components/LanguageSwitcher';
 
 export const Settings: React.FC = () => {
   const { user, changePassword } = useAuth();
   const { showToast } = useToast();
+  const { t, tServerMessage } = useLanguage();
 
   const [settings, setSettings] = useState<BusinessSettings | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
@@ -39,13 +42,13 @@ export const Settings: React.FC = () => {
           setSettings(res.settings);
         }
       } catch (err: any) {
-        showToast(err.message || 'Failed to load business settings.', 'error');
+        showToast(tServerMessage(err.message) || t('set.loadError'), 'error');
       } finally {
         setLoading(false);
       }
     };
     fetchSettings();
-  }, [showToast]);
+  }, [showToast, t, tServerMessage]);
 
   const handleSaveSettings = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -55,10 +58,10 @@ export const Settings: React.FC = () => {
     try {
       const res = await api.settings.update(settings);
       if (res.success) {
-        showToast(res.message, 'success');
+        showToast(tServerMessage(res.message) || t('set.saveSuccess'), 'success');
       }
     } catch (err: any) {
-      showToast(err.message || 'Failed to save settings.', 'error');
+      showToast(tServerMessage(err.message) || t('set.saveError'), 'error');
     } finally {
       setSavingSettings(false);
     }
@@ -69,17 +72,17 @@ export const Settings: React.FC = () => {
     setPasswordError(null);
 
     if (!currentPassword || !newPassword) {
-      setPasswordError('Please fill in current and new password.');
+      setPasswordError(t('set.fillPasswords'));
       return;
     }
 
     if (newPassword.length < 6) {
-      setPasswordError('New password must be at least 6 characters long.');
+      setPasswordError(t('set.passwordMinLen'));
       return;
     }
 
     if (newPassword !== confirmPassword) {
-      setPasswordError('New passwords do not match.');
+      setPasswordError(t('set.passwordMismatch'));
       return;
     }
 
@@ -95,7 +98,7 @@ export const Settings: React.FC = () => {
       setNewPassword('');
       setConfirmPassword('');
     } else {
-      setPasswordError('Failed to change password. Please verify your current password.');
+      setPasswordError(t('set.passwordChangeFailed'));
     }
   };
 
@@ -103,7 +106,7 @@ export const Settings: React.FC = () => {
     return (
       <div className="flex flex-col items-center justify-center min-h-[60vh]">
         <div className="w-8 h-8 border-3 border-amber-500/20 border-t-amber-500 rounded-full animate-spin" />
-        <p className="mt-3 text-xs text-slate-400">Loading business configuration...</p>
+        <p className="mt-3 text-xs text-slate-400">{t('set.loadingConfig')}</p>
       </div>
     );
   }
@@ -115,10 +118,10 @@ export const Settings: React.FC = () => {
         <div>
           <h2 className="text-xl font-bold text-white tracking-tight flex items-center gap-2">
             <SettingsIcon className="w-5 h-5 text-amber-500" />
-            Business Profile &amp; Invoice Settings
+            {t('set.title')}
           </h2>
           <p className="text-xs text-slate-400 mt-1">
-            Configure trade name, GSTIN, warehouse address, bank payment details, and account security.
+            {t('set.subtitle')}
           </p>
         </div>
       </div>
@@ -132,14 +135,14 @@ export const Settings: React.FC = () => {
               <div className="flex items-center gap-2 pb-3 border-b border-slate-800">
                 <Building2 className="w-4 h-4 text-amber-400" />
                 <h3 className="text-xs font-bold uppercase tracking-wider text-slate-200">
-                  Business Entity &amp; Contact Information
+                  {t('set.businessHeader')}
                 </h3>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
-                    Company / Firm Name <span className="text-rose-400">*</span>
+                    {t('set.companyName')}
                   </label>
                   <input
                     type="text"
@@ -152,13 +155,13 @@ export const Settings: React.FC = () => {
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
-                    GSTIN Number (Profile Record)
+                    {t('set.companyRecordGstin')}
                   </label>
                   <input
                     type="text"
                     value={settings.gstin}
                     onChange={(e) => setSettings({ ...settings, gstin: e.target.value.toUpperCase() })}
-                    placeholder="Optional (hidden on bills unless enabled below)"
+                    placeholder={t('set.gstinOptionalHint')}
                     className="w-full px-3.5 py-2.5 bg-slate-950/80 border border-slate-700/80 rounded-xl text-sm font-mono text-amber-400 focus:outline-hidden focus:border-amber-500"
                   />
                 </div>
@@ -168,9 +171,9 @@ export const Settings: React.FC = () => {
               <div className="p-4 bg-slate-950/70 border border-amber-500/25 rounded-xl space-y-3.5">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
-                    <div className="text-xs font-bold text-white">Show GSTIN on Bills &amp; Exported PDFs</div>
+                    <div className="text-xs font-bold text-white">{t('set.showGstinTitle')}</div>
                     <p className="text-[11px] text-slate-400 mt-0.5">
-                      Keep OFF for Cash Memo bills so your GSTIN is never printed or shared on any bill.
+                      {t('set.showGstinDesc')}
                     </p>
                   </div>
                   <button
@@ -186,14 +189,14 @@ export const Settings: React.FC = () => {
                         : 'bg-slate-900 border-slate-700 text-slate-300 hover:border-amber-500/50'
                       }`}
                   >
-                    {settings.show_gstin_on_bills ? 'ON — GSTIN Visible on Bills' : 'OFF — GSTIN Hidden (Cash Memo)'}
+                    {settings.show_gstin_on_bills ? t('set.gstinOn') : t('set.gstinOff')}
                   </button>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-3 border-t border-slate-800/80">
                   <div>
                     <label className="block text-[11px] font-semibold text-slate-300 uppercase tracking-wider mb-1">
-                      Bill Header Title
+                      {t('set.billHeaderTitle')}
                     </label>
                     <select
                       value={
@@ -210,17 +213,17 @@ export const Settings: React.FC = () => {
                       }}
                       className="w-full px-3 py-2 bg-slate-900 border border-slate-700/80 rounded-xl text-xs font-semibold text-white focus:outline-hidden focus:border-amber-500"
                     >
-                      <option value="CASH MEMO">CASH MEMO (Recommended)</option>
-                      <option value="CASH MEMO / રોકડ મેમો">CASH MEMO / રોકડ મેમો (Screen Bilingual)</option>
-                      <option value="TAX INVOICE">TAX INVOICE</option>
-                      <option value="ESTIMATE / BILL">ESTIMATE / BILL</option>
+                      <option value="CASH MEMO">{t('set.cashMemoRecommended')}</option>
+                      <option value="CASH MEMO / રોકડ મેમો">{t('set.cashMemoBilingual')}</option>
+                      <option value="TAX INVOICE">{t('set.taxInvoice')}</option>
+                      <option value="ESTIMATE / BILL">{t('set.estimateBill')}</option>
                     </select>
                   </div>
 
                   <div className="flex items-center justify-between gap-3 p-3 bg-slate-900/80 border border-slate-800 rounded-xl">
                     <div>
-                      <div className="text-[11px] font-bold text-slate-200">Show Bank Details on Bills</div>
-                      <div className="text-[10px] text-slate-400">Include Bank A/C &amp; IFSC box</div>
+                      <div className="text-[11px] font-bold text-slate-200">{t('set.showBankTitle')}</div>
+                      <div className="text-[10px] text-slate-400">{t('set.showBankDesc')}</div>
                     </div>
                     <button
                       type="button"
@@ -235,15 +238,64 @@ export const Settings: React.FC = () => {
                           : 'bg-slate-950 border-slate-700 text-slate-400'
                         }`}
                     >
-                      {settings.show_bank_details_on_bills ? 'Shown' : 'Hidden'}
+                      {settings.show_bank_details_on_bills ? t('set.shown') : t('set.hidden')}
                     </button>
+                  </div>
+                </div>
+
+                {/* PDF & Print Paper Size Defaults (A4 / A5) */}
+                <div className="pt-3 border-t border-slate-800/80 space-y-2.5">
+                  <div>
+                    <div className="text-xs font-bold text-white">{t('paper.settingsTitle')}</div>
+                    <p className="text-[11px] text-slate-400 mt-0.5">{t('paper.settingsDesc')}</p>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-300 uppercase tracking-wider mb-1">
+                        {t('paper.defaultPrintLabel')}
+                      </label>
+                      <select
+                        value={settings.default_print_paper_size || 'a4'}
+                        onChange={(e) =>
+                          setSettings({
+                            ...settings,
+                            default_print_paper_size: e.target.value === 'a5' ? 'a5' : 'a4',
+                          })
+                        }
+                        className="w-full px-3 py-2 bg-slate-900 border border-slate-700/80 rounded-xl text-xs font-semibold text-white focus:outline-hidden focus:border-amber-500"
+                      >
+                        <option value="a4">{t('paper.a4Full')}</option>
+                        <option value="a5">{t('paper.a5Full')}</option>
+                      </select>
+                      <p className="text-[10px] text-slate-500 mt-1">{t('paper.defaultPrintHint')}</p>
+                    </div>
+
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-300 uppercase tracking-wider mb-1">
+                        {t('paper.defaultShareLabel')}
+                      </label>
+                      <select
+                        value={settings.default_share_paper_size || 'a4'}
+                        onChange={(e) =>
+                          setSettings({
+                            ...settings,
+                            default_share_paper_size: e.target.value === 'a5' ? 'a5' : 'a4',
+                          })
+                        }
+                        className="w-full px-3 py-2 bg-slate-900 border border-slate-700/80 rounded-xl text-xs font-semibold text-white focus:outline-hidden focus:border-amber-500"
+                      >
+                        <option value="a4">{t('paper.a4Full')}</option>
+                        <option value="a5">{t('paper.a5Full')}</option>
+                      </select>
+                      <p className="text-[10px] text-slate-500 mt-1">{t('paper.defaultShareHint')}</p>
+                    </div>
                   </div>
                 </div>
               </div>
 
               <div>
                 <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
-                  Business Subtitle / Tagline
+                  {t('set.tagline')}
                 </label>
                 <input
                   type="text"
@@ -256,7 +308,7 @@ export const Settings: React.FC = () => {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
-                    Phone Numbers
+                    {t('set.phoneNumbers')}
                   </label>
                   <input
                     type="text"
@@ -267,7 +319,7 @@ export const Settings: React.FC = () => {
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
-                    Official Email
+                    {t('set.officialEmail')}
                   </label>
                   <input
                     type="email"
@@ -280,7 +332,7 @@ export const Settings: React.FC = () => {
 
               <div>
                 <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
-                  Yard / Warehouse Street Address
+                  {t('set.warehouseAddress')}
                 </label>
                 <input
                   type="text"
@@ -293,7 +345,7 @@ export const Settings: React.FC = () => {
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
-                    City
+                    {t('set.city')}
                   </label>
                   <input
                     type="text"
@@ -304,7 +356,7 @@ export const Settings: React.FC = () => {
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
-                    State
+                    {t('set.state')}
                   </label>
                   <input
                     type="text"
@@ -315,7 +367,7 @@ export const Settings: React.FC = () => {
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
-                    Pincode
+                    {t('set.pincode')}
                   </label>
                   <input
                     type="text"
@@ -332,14 +384,14 @@ export const Settings: React.FC = () => {
               <div className="flex items-center gap-2 pb-3 border-b border-slate-800">
                 <CreditCard className="w-4 h-4 text-emerald-400" />
                 <h3 className="text-xs font-bold uppercase tracking-wider text-slate-200">
-                  Bank Settlement Details (Shown on Printed Invoices)
+                  {t('set.bankSection')}
                 </h3>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
-                    Bank Name
+                    {t('set.bankName')}
                   </label>
                   <input
                     type="text"
@@ -350,7 +402,7 @@ export const Settings: React.FC = () => {
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
-                    Bank Account Number
+                    {t('set.bankAccNo')}
                   </label>
                   <input
                     type="text"
@@ -364,7 +416,7 @@ export const Settings: React.FC = () => {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
-                    IFSC Code
+                    {t('set.ifscCode')}
                   </label>
                   <input
                     type="text"
@@ -375,7 +427,7 @@ export const Settings: React.FC = () => {
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
-                    Branch Name
+                    {t('set.branchName')}
                   </label>
                   <input
                     type="text"
@@ -388,7 +440,7 @@ export const Settings: React.FC = () => {
 
               <div>
                 <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
-                  Standard Invoice Terms &amp; Conditions
+                  {t('set.terms')}
                 </label>
                 <textarea
                   rows={4}
@@ -406,14 +458,30 @@ export const Settings: React.FC = () => {
                 className="flex items-center gap-2 px-6 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-bold text-xs shadow-lg shadow-amber-950/50 disabled:opacity-50"
               >
                 <Save className="w-4 h-4" />
-                <span>{savingSettings ? 'Saving Profile...' : 'Save Business Settings'}</span>
+                <span>{savingSettings ? t('set.savingProfile') : t('set.saveBusiness')}</span>
               </button>
             </div>
           </form>
         </div>
 
-        {/* Right 1 Col: User Profile & Change Password */}
+        {/* Right 1 Col: Interface Language, User Profile & Change Password */}
         <div className="space-y-6">
+          {/* Website Interface Language Card */}
+          <div className="p-6 bg-slate-900 border border-slate-800 rounded-2xl shadow-lg space-y-3">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-200">
+              {t('set.interfaceLang')}
+            </h3>
+            <p className="text-[11px] text-slate-400 leading-relaxed">
+              {t('set.interfaceLangDesc')}
+            </p>
+            <div className="pt-1">
+              <LanguageSwitcher />
+            </div>
+            <p className="text-[10px] text-slate-500">
+              {t('set.defaultLangHint')}
+            </p>
+          </div>
+
           {/* User Profile Card */}
           <div className="p-6 bg-slate-900 border border-slate-800 rounded-2xl shadow-lg space-y-4">
             <div className="flex items-center gap-3">
@@ -425,7 +493,7 @@ export const Settings: React.FC = () => {
                 <p className="text-xs text-slate-400 truncate">{user?.email}</p>
                 <span className="inline-flex items-center gap-1 mt-1 text-[10px] font-semibold text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-md border border-emerald-500/20">
                   <ShieldCheck className="w-3 h-3" />
-                  Authorized Manager
+                  {t('set.authorizedManager')}
                 </span>
               </div>
             </div>
@@ -436,7 +504,7 @@ export const Settings: React.FC = () => {
             <div className="flex items-center gap-2 pb-3 border-b border-slate-800">
               <Lock className="w-4 h-4 text-amber-400" />
               <h3 className="text-xs font-bold uppercase tracking-wider text-slate-200">
-                Change Password
+                {t('set.changePasswordTitle')}
               </h3>
             </div>
 
@@ -449,7 +517,7 @@ export const Settings: React.FC = () => {
 
               <div>
                 <label className="block text-[11px] font-semibold text-slate-300 uppercase tracking-wider mb-1">
-                  Current Password
+                  {t('set.currentPassword')}
                 </label>
                 <input
                   type="password"
@@ -463,13 +531,13 @@ export const Settings: React.FC = () => {
 
               <div>
                 <label className="block text-[11px] font-semibold text-slate-300 uppercase tracking-wider mb-1">
-                  New Password
+                  {t('set.newPassword')}
                 </label>
                 <input
                   type="password"
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
-                  placeholder="Min 6 characters"
+                  placeholder="Min 6"
                   className="w-full px-3 py-2 bg-slate-950/80 border border-slate-700/80 rounded-xl text-xs text-white focus:outline-hidden focus:border-amber-500"
                   required
                 />
@@ -477,13 +545,13 @@ export const Settings: React.FC = () => {
 
               <div>
                 <label className="block text-[11px] font-semibold text-slate-300 uppercase tracking-wider mb-1">
-                  Confirm New Password
+                  {t('set.confirmNewPassword')}
                 </label>
                 <input
                   type="password"
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
-                  placeholder="Re-enter new password"
+                  placeholder="••••••••"
                   className="w-full px-3 py-2 bg-slate-950/80 border border-slate-700/80 rounded-xl text-xs text-white focus:outline-hidden focus:border-amber-500"
                   required
                 />
@@ -494,7 +562,7 @@ export const Settings: React.FC = () => {
                 disabled={changingPassword}
                 className="w-full py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-300 text-xs font-semibold border border-amber-500/30 transition-colors disabled:opacity-50"
               >
-                {changingPassword ? 'Updating Password...' : 'Update Password'}
+                {changingPassword ? t('set.updatingPassword') : t('set.updatePasswordBtn')}
               </button>
             </form>
           </div>

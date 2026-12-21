@@ -18,6 +18,9 @@ import { useToast } from '../context/ToastContext';
 import { RecordPaymentModal } from '../components/RecordPaymentModal';
 import { InvoiceDocument } from '../components/InvoiceDocument';
 import { shareOrDownloadPdf, generateInvoicePdfFromData } from '../utils/invoicePdf';
+import { PaperSize, normalizePaperSize, applyPrintPageSize, printWithPaperSize } from '../utils/paperSize';
+import { PaperSizeToggle } from '../components/PaperSizeToggle';
+import { useLanguage } from '../context/LanguageContext';
 
 interface BillDetailProps {
   billId: string;
@@ -26,11 +29,15 @@ interface BillDetailProps {
 
 export const BillDetail: React.FC<BillDetailProps> = ({ billId, onNavigate }) => {
   const { showToast } = useToast();
+  const { t, tPaymentMode, tServerMessage } = useLanguage();
   const [bill, setBill] = useState<Bill | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState<boolean>(false);
   const [isSharingPdf, setIsSharingPdf] = useState<boolean>(false);
   const [isDownloadingPdf, setIsDownloadingPdf] = useState<boolean>(false);
+  const [paperSize, setPaperSize] = useState<PaperSize>('a4');
+  const [printPaperSize, setPrintPaperSize] = useState<PaperSize>('a4');
+  const [hasManualPaperOverride, setHasManualPaperOverride] = useState<boolean>(false);
 
   const fetchBill = useCallback(async () => {
     try {
@@ -38,29 +45,48 @@ export const BillDetail: React.FC<BillDetailProps> = ({ billId, onNavigate }) =>
       const res = await api.bills.get(billId);
       if (res.success && res.bill) {
         setBill(res.bill);
+        const shareDef = normalizePaperSize(res.bill.settings?.default_share_paper_size, 'a4');
+        const printDef = normalizePaperSize(res.bill.settings?.default_print_paper_size, 'a4');
+        setPaperSize(shareDef);
+        setPrintPaperSize(printDef);
+        setHasManualPaperOverride(false);
+        applyPrintPageSize(printDef);
       }
     } catch (err: any) {
-      showToast(err.message || 'Failed to load bill details.', 'error');
+      showToast(tServerMessage(err.message) || t('detail.billNotFound'), 'error');
     } finally {
       setLoading(false);
     }
-  }, [billId, showToast]);
+  }, [billId, showToast, t, tServerMessage]);
 
   useEffect(() => {
     fetchBill();
   }, [fetchBill]);
 
+  const effectivePrintSize = hasManualPaperOverride ? paperSize : printPaperSize;
+
+  const handlePaperSizeChange = (size: PaperSize) => {
+    setPaperSize(size);
+    setHasManualPaperOverride(true);
+    applyPrintPageSize(size);
+  };
+
   const handlePrint = () => {
-    window.print();
+    printWithPaperSize(effectivePrintSize);
   };
 
   const handleSharePdf = async () => {
     if (!bill) return;
     try {
       setIsSharingPdf(true);
-      await shareOrDownloadPdf(null, bill, (msg, type) => {
-        showToast(msg, type);
-      });
+      await shareOrDownloadPdf(
+        null,
+        bill,
+        (msg, type) => {
+          showToast(msg, type);
+        },
+        { paperSize }
+      );
     } catch (err: any) {
       showToast(err.message || 'Could not share invoice PDF.', 'error');
     } finally {
@@ -72,7 +98,7 @@ export const BillDetail: React.FC<BillDetailProps> = ({ billId, onNavigate }) =>
     if (!bill) return;
     try {
       setIsDownloadingPdf(true);
-      const { pdf, fileName } = generateInvoicePdfFromData(bill);
+      const { pdf, fileName } = generateInvoicePdfFromData(bill, { paperSize });
       pdf.save(fileName);
       showToast(`Invoice PDF downloaded (${fileName})!`, 'success');
     } catch (err: any) {
@@ -86,7 +112,7 @@ export const BillDetail: React.FC<BillDetailProps> = ({ billId, onNavigate }) =>
     return (
       <div className="flex flex-col items-center justify-center min-h-[60vh]">
         <div className="w-8 h-8 border-3 border-amber-500/20 border-t-amber-500 rounded-full animate-spin" />
-        <p className="mt-3 text-xs text-slate-400">Loading invoice details...</p>
+        <p className="mt-3 text-xs text-slate-400">{t('common.loading')}</p>
       </div>
     );
   }
@@ -97,47 +123,46 @@ export const BillDetail: React.FC<BillDetailProps> = ({ billId, onNavigate }) =>
       <div className="print:hidden flex flex-col md:flex-row md:items-center justify-between gap-4 p-4 bg-slate-900 border border-slate-800 rounded-2xl shadow-xl">
         <button
           onClick={() => onNavigate('bills')}
-          className="flex items-center gap-1.5 text-xs font-semibold text-slate-300 hover:text-white transition-colors self-start"
+          className="flex items-center gap-1.5 text-xs font-semibold text-slate-300 hover:text-white transition-colors self-start cursor-pointer"
         >
           <ArrowLeft className="w-4 h-4" />
-          <span>Back to All Bills</span>
+          <span>{t('detail.backToBills')}</span>
         </button>
 
         <div className="flex items-center gap-2 flex-wrap">
           {bill.pending_amount > 0 && (
             <button
               onClick={() => setIsPaymentModalOpen(true)}
-              className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold shadow-md transition-colors"
+              className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold shadow-md transition-colors cursor-pointer"
             >
               <CreditCard className="w-3.5 h-3.5" />
-              <span>Record Payment</span>
+              <span>{t('detail.recordPayment')}</span>
             </button>
           )}
 
           <button
             onClick={() => onNavigate('bill-edit', bill.id)}
-            className="flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold transition-colors"
+            className="flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold transition-colors cursor-pointer"
           >
             <Edit3 className="w-3.5 h-3.5 text-amber-400" />
-            <span>Edit Bill</span>
+            <span>{t('detail.editBill')}</span>
           </button>
 
           {/* Share PDF Button */}
           <button
             onClick={handleSharePdf}
             disabled={isSharingPdf || isDownloadingPdf}
-            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-amber-600 to-amber-500 hover:from-amber-500 hover:to-amber-400 text-white text-xs font-bold shadow-md shadow-amber-950/40 transition-all disabled:opacity-50"
-            title="Share bill as PDF via WhatsApp, Email, etc."
+            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-amber-600 to-amber-500 hover:from-amber-500 hover:to-amber-400 text-white text-xs font-bold shadow-md shadow-amber-950/40 transition-all disabled:opacity-50 cursor-pointer"
           >
             {isSharingPdf ? (
               <>
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                <span>Preparing PDF...</span>
+                <span>{t('common.generatingPdf')}</span>
               </>
             ) : (
               <>
                 <Share2 className="w-3.5 h-3.5" />
-                <span>Share PDF</span>
+                <span>{t('detail.downloadPdf')}</span>
               </>
             )}
           </button>
@@ -146,30 +171,33 @@ export const BillDetail: React.FC<BillDetailProps> = ({ billId, onNavigate }) =>
           <button
             onClick={handleDownloadPdf}
             disabled={isSharingPdf || isDownloadingPdf}
-            className="flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold transition-colors disabled:opacity-50"
-            title="Save PDF file to your device"
+            className="flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold transition-colors disabled:opacity-50 cursor-pointer"
           >
             {isDownloadingPdf ? (
               <>
                 <Loader2 className="w-3.5 h-3.5 animate-spin text-amber-400" />
-                <span>Generating...</span>
+                <span>{t('common.generatingPdf')}</span>
               </>
             ) : (
               <>
                 <Download className="w-3.5 h-3.5 text-amber-400" />
-                <span>Download PDF</span>
+                <span>{t('common.downloadPdf')}</span>
               </>
             )}
           </button>
 
+          {/* Paper Size Toggle (A4 / A5) */}
+          <PaperSizeToggle value={paperSize} onChange={handlePaperSizeChange} />
+
           {/* Direct Print Button */}
           <button
             onClick={handlePrint}
-            className="flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-700 bg-slate-800/80 hover:bg-slate-700 text-slate-200 text-xs font-semibold transition-colors"
-            title="Print directly or use browser print to PDF"
+            className="flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-700 bg-slate-800/80 hover:bg-slate-700 text-slate-200 text-xs font-semibold transition-colors cursor-pointer"
           >
             <Printer className="w-3.5 h-3.5 text-slate-300" />
-            <span>Print</span>
+            <span>
+              {t('detail.printInvoice')} ({effectivePrintSize.toUpperCase()})
+            </span>
           </button>
         </div>
       </div>
@@ -180,22 +208,20 @@ export const BillDetail: React.FC<BillDetailProps> = ({ billId, onNavigate }) =>
             <BookOpenCheck className="w-4 h-4 text-indigo-400 shrink-0 mt-0.5" />
             <div>
               <div className="font-bold text-indigo-200">
-                Settled via Customer Khata {bill.khata_number || ''}
+                {t('detail.khataSettled')} {bill.khata_number || ''}
               </div>
               <div className="text-slate-300 mt-0.5">
-                {bill.khata_balance_before !== undefined && bill.khata_balance_after !== undefined ? (
+                {bill.khata_balance_before !== undefined && bill.khata_balance_after !== undefined && (
                   <>
-                    Khata Balance Before Bill:{' '}
+                    {t('inv.khataBalBefore')}:{' '}
                     <strong>
                       {bill.khata_balance_before < 0 ? '-' : ''}₹{Math.abs(bill.khata_balance_before).toLocaleString('en-IN')}
                     </strong>{' '}
-                    &rarr; Remaining After Bill:{' '}
+                    &rarr; {t('inv.khataBalAfter')}:{' '}
                     <strong className={bill.khata_balance_after >= 0 ? 'text-emerald-400' : 'text-rose-400'}>
                       {bill.khata_balance_after < 0 ? '-' : ''}₹{Math.abs(bill.khata_balance_after).toLocaleString('en-IN')}
                     </strong>
                   </>
-                ) : (
-                  'Amount charged directly to customer Khata.'
                 )}
               </div>
             </div>
@@ -203,9 +229,9 @@ export const BillDetail: React.FC<BillDetailProps> = ({ billId, onNavigate }) =>
           {bill.customer_id && (
             <button
               onClick={() => onNavigate('customer-khata', bill.customer_id!)}
-              className="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold shrink-0 self-start sm:self-auto"
+              className="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold shrink-0 self-start sm:self-auto cursor-pointer"
             >
-              Open Customer Khata
+              {t('detail.viewKhata')}
             </button>
           )}
         </div>
@@ -213,7 +239,7 @@ export const BillDetail: React.FC<BillDetailProps> = ({ billId, onNavigate }) =>
 
       {/* Main Invoice Document (Responsive & Screen-friendly, Printable & Exportable) */}
       <div className="w-full overflow-hidden sm:overflow-visible">
-        <InvoiceDocument bill={bill} />
+        <InvoiceDocument bill={bill} paperSize={effectivePrintSize} />
       </div>
 
       {/* Payment Receipts Audit History Table for this bill */}
@@ -222,43 +248,43 @@ export const BillDetail: React.FC<BillDetailProps> = ({ billId, onNavigate }) =>
           <div>
             <h3 className="text-sm font-bold text-white flex items-center gap-2">
               <History className="w-4 h-4 text-emerald-400" />
-              Payment Receipts Audit Trail
+              {t('detail.paymentHistory')}
             </h3>
-            <p className="text-xs text-slate-400">All historical payments received against Bill #{bill.bill_number}</p>
+            <p className="text-xs text-slate-400">#{bill.bill_number}</p>
           </div>
           {bill.pending_amount > 0 && (
             <button
               onClick={() => setIsPaymentModalOpen(true)}
-              className="self-start sm:self-auto px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold"
+              className="self-start sm:self-auto px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold cursor-pointer"
             >
-              + Record Payment
+              + {t('detail.recordPayment')}
             </button>
           )}
         </div>
 
         {(bill.payments || []).length === 0 ? (
           <div className="py-6 text-center text-xs text-slate-500">
-            No payments have been logged for this bill yet.
+            {t('detail.noPayments')}
           </div>
         ) : (
           <div className="overflow-x-auto -mx-4 sm:mx-0 px-4 sm:px-0">
             <table className="w-full text-left text-xs min-w-[580px]">
               <thead>
                 <tr className="border-b border-slate-800 text-[10px] text-slate-400 uppercase font-semibold">
-                  <th className="py-2.5 whitespace-nowrap">Date</th>
-                  <th className="py-2.5 whitespace-nowrap">Mode</th>
-                  <th className="py-2.5 whitespace-nowrap">Reference No</th>
-                  <th className="py-2.5 text-right whitespace-nowrap">Previous Paid</th>
-                  <th className="py-2.5 text-right whitespace-nowrap">Received Amount</th>
-                  <th className="py-2.5 text-right whitespace-nowrap">Remaining Balance</th>
-                  <th className="py-2.5 whitespace-nowrap">Recorded By</th>
+                  <th className="py-2.5 whitespace-nowrap">{t('common.date')}</th>
+                  <th className="py-2.5 whitespace-nowrap">{t('common.mode')}</th>
+                  <th className="py-2.5 whitespace-nowrap">{t('common.reference')}</th>
+                  <th className="py-2.5 text-right whitespace-nowrap">{t('audit.prevPaid')}</th>
+                  <th className="py-2.5 text-right whitespace-nowrap">{t('audit.receivedAmt')}</th>
+                  <th className="py-2.5 text-right whitespace-nowrap">{t('audit.remaining')}</th>
+                  <th className="py-2.5 whitespace-nowrap">{t('audit.recordedBy')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-800/60">
                 {(bill.payments || []).map(p => (
                   <tr key={p.id}>
                     <td className="py-2.5 text-slate-300 whitespace-nowrap">{p.payment_date}</td>
-                    <td className="py-2.5 text-white font-medium whitespace-nowrap">{p.payment_mode}</td>
+                    <td className="py-2.5 text-white font-medium whitespace-nowrap">{tPaymentMode(p.payment_mode)}</td>
                     <td className="py-2.5 text-slate-400 font-mono text-[11px] whitespace-nowrap">{p.reference_number || '-'}</td>
                     <td className="py-2.5 text-right text-slate-400 whitespace-nowrap">₹{p.previous_paid_amount.toLocaleString('en-IN')}</td>
                     <td className="py-2.5 text-right font-bold text-emerald-400 whitespace-nowrap">+₹{p.amount.toLocaleString('en-IN')}</td>

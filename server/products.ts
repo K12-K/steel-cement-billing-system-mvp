@@ -17,8 +17,8 @@ productsRouter.get('/', (req: AuthRequest, res: Response) => {
 
   if (search && typeof search === 'string') {
     const term = search.toLowerCase().trim();
-    products = products.filter(p => 
-      p.name.toLowerCase().includes(term) || 
+    products = products.filter(p =>
+      p.name.toLowerCase().includes(term) ||
       (p.description && p.description.toLowerCase().includes(term))
     );
   }

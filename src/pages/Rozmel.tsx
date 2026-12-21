@@ -18,6 +18,7 @@ import {
 import { RozmelEntry, RozmelSummary, RozmelDailyBreakdown } from '../types';
 import { api } from '../services/api';
 import { useToast } from '../context/ToastContext';
+import { useLanguage } from '../context/LanguageContext';
 import { ConfirmationModal } from '../components/ConfirmationModal';
 
 const CATEGORY_SUGGESTIONS = [
@@ -43,6 +44,7 @@ function getCurrentTimeString(): string {
 
 export const Rozmel: React.FC = () => {
   const { showToast } = useToast();
+  const { t, tServerMessage } = useLanguage();
 
   const [entries, setEntries] = useState<RozmelEntry[]>([]);
   const [summary, setSummary] = useState<RozmelSummary>({
@@ -112,11 +114,11 @@ export const Rozmel: React.FC = () => {
         setDailyBreakdown(res.daily_breakdown);
       }
     } catch (err: any) {
-      showToast(err.message || 'Failed to load Rozmel cash book entries.', 'error');
+      showToast(tServerMessage(err.message) || t('roz.loadError'), 'error');
     } finally {
       setLoading(false);
     }
-  }, [dateFilterMode, singleDate, fromDate, toDate, typeFilter, search, showToast]);
+  }, [dateFilterMode, singleDate, fromDate, toDate, typeFilter, search, showToast, t, tServerMessage]);
 
   useEffect(() => {
     fetchEntries();
@@ -150,11 +152,11 @@ export const Rozmel: React.FC = () => {
     e.preventDefault();
     const numericAmount = parseFloat(amount);
     if (isNaN(numericAmount) || numericAmount <= 0) {
-      showToast('Please enter a valid amount greater than zero.', 'error');
+      showToast(t('roz.amountPositiveErr'), 'error');
       return;
     }
     if (!particulars.trim()) {
-      showToast('Particulars / description is required.', 'error');
+      showToast(t('roz.particularsRequiredErr'), 'error');
       return;
     }
 
@@ -173,20 +175,20 @@ export const Rozmel: React.FC = () => {
       if (editingEntry) {
         const res = await api.rozmel.update(editingEntry.id, payload);
         if (res.success) {
-          showToast('Rozmel entry updated successfully.', 'success');
+          showToast(t('roz.updatedToast'), 'success');
           setIsModalOpen(false);
           fetchEntries();
         }
       } else {
         const res = await api.rozmel.create(payload);
         if (res.success) {
-          showToast(res.message || 'Rozmel entry recorded.', 'success');
+          showToast(tServerMessage(res.message) || t('roz.recordedToast'), 'success');
           setIsModalOpen(false);
           fetchEntries();
         }
       }
     } catch (err: any) {
-      showToast(err.message || 'Failed to save Rozmel entry.', 'error');
+      showToast(tServerMessage(err.message) || t('roz.saveError'), 'error');
     } finally {
       setSubmitting(false);
     }
@@ -198,12 +200,12 @@ export const Rozmel: React.FC = () => {
       setDeleting(true);
       const res = await api.rozmel.delete(entryToDelete.id);
       if (res.success) {
-        showToast('Rozmel entry deleted.', 'success');
+        showToast(t('roz.deletedToast'), 'success');
         setEntryToDelete(null);
         fetchEntries();
       }
     } catch (err: any) {
-      showToast(err.message || 'Failed to delete entry.', 'error');
+      showToast(tServerMessage(err.message) || t('roz.deleteError'), 'error');
     } finally {
       setDeleting(false);
     }
@@ -228,9 +230,9 @@ export const Rozmel: React.FC = () => {
               <BookOpen className="w-5 h-5" />
             </span>
             <div>
-              <h2 className="text-xl font-bold text-white tracking-tight">Rozmel / Daily Cash Book</h2>
+              <h2 className="text-xl font-bold text-white tracking-tight">{t('roz.title')}</h2>
               <p className="text-xs text-slate-400">
-                Standalone daily cash inflow &amp; outflow ledger — completely independent from bills and pending dues.
+                {t('roz.subtitle')}
               </p>
             </div>
           </div>
@@ -242,14 +244,14 @@ export const Rozmel: React.FC = () => {
             className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-lg shadow-emerald-950/40 transition-all"
           >
             <ArrowDownLeft className="w-4 h-4" />
-            <span>+ Cash In (Jama)</span>
+            <span>+ {t('roz.cashInJama')}</span>
           </button>
           <button
             onClick={() => openAddModal('out')}
             className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold shadow-lg shadow-rose-950/40 transition-all"
           >
             <ArrowUpRight className="w-4 h-4" />
-            <span>+ Cash Out (Udhar)</span>
+            <span>+ {t('roz.cashOutUdhar')}</span>
           </button>
         </div>
       </div>
@@ -258,7 +260,7 @@ export const Rozmel: React.FC = () => {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="p-4 bg-slate-900 border border-emerald-900/40 rounded-2xl shadow-lg">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-400">Today&apos;s Cash In</span>
+            <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-400">{t('roz.todayIn')}</span>
             <span className="p-1.5 rounded-lg bg-emerald-500/15 text-emerald-400">
               <ArrowDownLeft className="w-4 h-4" />
             </span>
@@ -266,12 +268,12 @@ export const Rozmel: React.FC = () => {
           <div className="mt-2 text-2xl font-black text-emerald-300">
             ₹{summary.today_in.toLocaleString('en-IN')}
           </div>
-          <p className="text-[11px] text-slate-500 mt-1">Cash received today ({getTodayDateString()})</p>
+          <p className="text-[11px] text-slate-500 mt-1">{t('roz.todayInHint', { date: getTodayDateString() })}</p>
         </div>
 
         <div className="p-4 bg-slate-900 border border-rose-900/40 rounded-2xl shadow-lg">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-rose-400">Today&apos;s Cash Out</span>
+            <span className="text-[11px] font-bold uppercase tracking-wider text-rose-400">{t('roz.todayOut')}</span>
             <span className="p-1.5 rounded-lg bg-rose-500/15 text-rose-400">
               <ArrowUpRight className="w-4 h-4" />
             </span>
@@ -279,12 +281,12 @@ export const Rozmel: React.FC = () => {
           <div className="mt-2 text-2xl font-black text-rose-300">
             ₹{summary.today_out.toLocaleString('en-IN')}
           </div>
-          <p className="text-[11px] text-slate-500 mt-1">Cash paid out / expenses today</p>
+          <p className="text-[11px] text-slate-500 mt-1">{t('roz.todayOutHint')}</p>
         </div>
 
         <div className="p-4 bg-slate-900 border border-slate-800 rounded-2xl shadow-lg">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Today&apos;s Net</span>
+            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">{t('roz.todayNet')}</span>
             <span className="p-1.5 rounded-lg bg-slate-800 text-amber-400">
               <Calendar className="w-4 h-4" />
             </span>
@@ -292,12 +294,12 @@ export const Rozmel: React.FC = () => {
           <div className={`mt-2 text-2xl font-black ${summary.today_net >= 0 ? 'text-white' : 'text-rose-400'}`}>
             {summary.today_net >= 0 ? '+' : '-'}₹{Math.abs(summary.today_net).toLocaleString('en-IN')}
           </div>
-          <p className="text-[11px] text-slate-500 mt-1">Today&apos;s inflow minus outflow</p>
+          <p className="text-[11px] text-slate-500 mt-1">{t('roz.todayNetHint')}</p>
         </div>
 
         <div className="p-4 bg-slate-900 border border-amber-600/30 rounded-2xl shadow-lg">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-amber-400">Overall Cash Balance</span>
+            <span className="text-[11px] font-bold uppercase tracking-wider text-amber-400">{t('roz.overallBalance')}</span>
             <span className="p-1.5 rounded-lg bg-amber-500/15 text-amber-400">
               <Wallet className="w-4 h-4" />
             </span>
@@ -306,7 +308,7 @@ export const Rozmel: React.FC = () => {
             {summary.overall_balance < 0 ? '-' : ''}₹{Math.abs(summary.overall_balance).toLocaleString('en-IN')}
           </div>
           <p className="text-[11px] text-slate-400 mt-1">
-            Total In: ₹{summary.overall_in.toLocaleString('en-IN')} • Out: ₹{summary.overall_out.toLocaleString('en-IN')}
+            {t('roz.overallInOut', { in: summary.overall_in.toLocaleString('en-IN'), out: summary.overall_out.toLocaleString('en-IN') })}
           </p>
         </div>
       </div>
@@ -317,7 +319,7 @@ export const Rozmel: React.FC = () => {
           {/* Search */}
           <div className="md:col-span-4">
             <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">
-              Search Entries
+              {t('common.search')}
             </label>
             <div className="relative">
               <Search className="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -325,7 +327,7 @@ export const Rozmel: React.FC = () => {
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search particulars, category, or notes..."
+                placeholder={t('roz.searchPlaceholder')}
                 className="w-full pl-9 pr-3 py-2 bg-slate-950 border border-slate-700/80 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-hidden focus:border-amber-500"
               />
             </div>
@@ -334,32 +336,32 @@ export const Rozmel: React.FC = () => {
           {/* Type Filter */}
           <div className="md:col-span-2">
             <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">
-              Entry Type
+              {t('roz.entryType')}
             </label>
             <select
               value={typeFilter}
               onChange={(e) => setTypeFilter(e.target.value as 'all' | 'in' | 'out')}
               className="w-full px-3 py-2 bg-slate-950 border border-slate-700/80 rounded-xl text-xs text-white focus:outline-hidden focus:border-amber-500"
             >
-              <option value="all">All (In &amp; Out)</option>
-              <option value="in">Cash In (Jama) Only</option>
-              <option value="out">Cash Out (Udhar) Only</option>
+              <option value="all">{t('roz.allInOut')}</option>
+              <option value="in">{t('roz.inOnly')}</option>
+              <option value="out">{t('roz.outOnly')}</option>
             </select>
           </div>
 
           {/* Date Filter Mode */}
           <div className="md:col-span-2">
             <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">
-              Date Scope
+              {t('roz.dateScope')}
             </label>
             <select
               value={dateFilterMode}
               onChange={(e) => setDateFilterMode(e.target.value as 'all' | 'single' | 'range')}
               className="w-full px-3 py-2 bg-slate-950 border border-slate-700/80 rounded-xl text-xs text-white focus:outline-hidden focus:border-amber-500"
             >
-              <option value="all">All Dates</option>
-              <option value="single">Specific Date</option>
-              <option value="range">Date Range</option>
+              <option value="all">{t('roz.allDates')}</option>
+              <option value="single">{t('roz.specificDate')}</option>
+              <option value="range">{t('roz.dateRange')}</option>
             </select>
           </div>
 
@@ -367,7 +369,7 @@ export const Rozmel: React.FC = () => {
           {dateFilterMode === 'single' && (
             <div className="md:col-span-3">
               <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">
-                Select Date
+                {t('roz.selectDate')}
               </label>
               <input
                 type="date"
@@ -382,7 +384,7 @@ export const Rozmel: React.FC = () => {
             <>
               <div className="md:col-span-2">
                 <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">
-                  From Date
+                  {t('roz.fromDate')}
                 </label>
                 <input
                   type="date"
@@ -393,7 +395,7 @@ export const Rozmel: React.FC = () => {
               </div>
               <div className="md:col-span-2">
                 <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">
-                  To Date
+                  {t('roz.toDate')}
                 </label>
                 <input
                   type="date"
@@ -413,22 +415,22 @@ export const Rozmel: React.FC = () => {
                 setSingleDate(getTodayDateString());
               }}
               className={`px-3 py-2 rounded-xl text-xs font-semibold border transition-colors ${dateFilterMode === 'single' && singleDate === getTodayDateString()
-                ? 'bg-amber-500/20 border-amber-500/50 text-amber-300'
-                : 'bg-slate-950 border-slate-800 text-slate-300 hover:bg-slate-800'
+                  ? 'bg-amber-500/20 border-amber-500/50 text-amber-300'
+                  : 'bg-slate-950 border-slate-800 text-slate-300 hover:bg-slate-800'
                 }`}
             >
-              Today
+              {t('roz.todayBtn')}
             </button>
             <button
               onClick={resetFilters}
               className="px-3 py-2 rounded-xl text-xs font-semibold bg-slate-950 border border-slate-800 text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
             >
-              Reset
+              {t('common.reset')}
             </button>
             <button
               onClick={fetchEntries}
               className="p-2 text-slate-400 hover:text-white rounded-xl bg-slate-950 border border-slate-800 hover:bg-slate-800 transition-colors"
-              title="Refresh"
+              title={t('common.refresh')}
             >
               <RefreshCw className="w-4 h-4" />
             </button>
@@ -439,20 +441,20 @@ export const Rozmel: React.FC = () => {
         <div className="pt-3 border-t border-slate-800 flex flex-wrap items-center justify-between gap-3 text-xs">
           <div className="flex items-center gap-1.5 text-slate-400">
             <Filter className="w-3.5 h-3.5 text-amber-400" />
-            <span>Showing <strong className="text-white">{summary.total_entries}</strong> ledger entries</span>
+            <span>{t('roz.showingEntries', { count: summary.total_entries })}</span>
           </div>
           <div className="flex flex-wrap items-center gap-4">
             <span className="text-emerald-400 font-semibold">
-              Filtered In: +₹{summary.filtered_in.toLocaleString('en-IN')}
+              {t('roz.filteredIn')}: +₹{summary.filtered_in.toLocaleString('en-IN')}
             </span>
             <span className="text-rose-400 font-semibold">
-              Filtered Out: -₹{summary.filtered_out.toLocaleString('en-IN')}
+              {t('roz.filteredOut')}: -₹{summary.filtered_out.toLocaleString('en-IN')}
             </span>
             <span className={`font-bold px-2.5 py-0.5 rounded-lg border ${summary.filtered_net >= 0
-              ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
-              : 'bg-rose-500/10 border-rose-500/30 text-rose-300'
+                ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
+                : 'bg-rose-500/10 border-rose-500/30 text-rose-300'
               }`}>
-              Period Net: {summary.filtered_net >= 0 ? '+' : '-'}₹{Math.abs(summary.filtered_net).toLocaleString('en-IN')}
+              {t('roz.periodNet')} {summary.filtered_net >= 0 ? '+' : '-'}₹{Math.abs(summary.filtered_net).toLocaleString('en-IN')}
             </span>
           </div>
         </div>
@@ -462,7 +464,7 @@ export const Rozmel: React.FC = () => {
       {dailyBreakdown.length > 0 && (
         <div className="space-y-2">
           <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400 px-1">
-            Daily Cash Summary (Click a day to filter)
+            {t('roz.dailySummaryTitle')}
           </h3>
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
             {dailyBreakdown.slice(0, 8).map((day) => {
@@ -479,8 +481,8 @@ export const Rozmel: React.FC = () => {
                     }
                   }}
                   className={`text-left p-3.5 rounded-xl border transition-all ${isSelected
-                    ? 'bg-amber-500/15 border-amber-500/60 shadow-md'
-                    : 'bg-slate-900 border-slate-800 hover:border-slate-700'
+                      ? 'bg-amber-500/15 border-amber-500/60 shadow-md'
+                      : 'bg-slate-900 border-slate-800 hover:border-slate-700'
                     }`}
                 >
                   <div className="flex items-center justify-between mb-1.5">
@@ -489,16 +491,16 @@ export const Rozmel: React.FC = () => {
                       {day.date}
                     </span>
                     <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 font-semibold">
-                      {day.count} {day.count === 1 ? 'entry' : 'entries'}
+                      {day.count} {day.count === 1 ? t('roz.entryWord') : t('roz.entriesWord')}
                     </span>
                   </div>
                   <div className="flex items-center justify-between text-[11px]">
-                    <span className="text-emerald-400 font-medium">In: ₹{day.cash_in.toLocaleString('en-IN')}</span>
-                    <span className="text-rose-400 font-medium">Out: ₹{day.cash_out.toLocaleString('en-IN')}</span>
+                    <span className="text-emerald-400 font-medium">{t('roz.inShort')} ₹{day.cash_in.toLocaleString('en-IN')}</span>
+                    <span className="text-rose-400 font-medium">{t('roz.outShort')} ₹{day.cash_out.toLocaleString('en-IN')}</span>
                   </div>
                   <div className={`mt-1 pt-1 border-t border-slate-800/80 text-xs font-bold flex justify-between ${day.net >= 0 ? 'text-emerald-300' : 'text-rose-300'
                     }`}>
-                    <span className="text-slate-400 font-normal">Day Net:</span>
+                    <span className="text-slate-400 font-normal">{t('roz.dayNet')}</span>
                     <span>{day.net >= 0 ? '+' : '-'}₹{Math.abs(day.net).toLocaleString('en-IN')}</span>
                   </div>
                 </button>
@@ -512,29 +514,29 @@ export const Rozmel: React.FC = () => {
       {loading ? (
         <div className="flex flex-col items-center justify-center py-16">
           <div className="w-8 h-8 border-3 border-amber-500/20 border-t-amber-500 rounded-full animate-spin" />
-          <p className="mt-3 text-xs text-slate-400">Loading Rozmel entries...</p>
+          <p className="mt-3 text-xs text-slate-400">{t('roz.loadingEntries')}</p>
         </div>
       ) : entries.length === 0 ? (
         <div className="p-12 text-center bg-slate-900 border border-slate-800 rounded-2xl">
           <BookOpen className="w-12 h-12 text-amber-500/50 mx-auto mb-3" />
-          <h3 className="text-base font-bold text-white mb-1">No Rozmel Entries Found</h3>
+          <h3 className="text-base font-bold text-white mb-1">{t('roz.noEntries')}</h3>
           <p className="text-xs text-slate-400 max-w-md mx-auto mb-4">
             {search || typeFilter !== 'all' || dateFilterMode !== 'all'
-              ? 'No daily cash entries match your active filters. Try resetting filters or adding a new entry.'
-              : 'Start recording your daily manual cash inflow (Jama) and cash outflow (Udhar) here.'}
+              ? t('roz.emptyFilterHint')
+              : t('roz.emptyHint')}
           </p>
           <div className="flex items-center justify-center gap-2">
             <button
               onClick={() => openAddModal('in')}
               className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition-colors"
             >
-              + Add Cash In
+              {t('roz.addCashIn')}
             </button>
             <button
               onClick={() => openAddModal('out')}
               className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold transition-colors"
             >
-              + Add Cash Out
+              {t('roz.addCashOut')}
             </button>
           </div>
         </div>
@@ -544,12 +546,12 @@ export const Rozmel: React.FC = () => {
             <table className="w-full text-left text-xs">
               <thead>
                 <tr className="border-b border-slate-800 bg-slate-950/60 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
-                  <th className="py-3 px-4 sm:px-6">Date &amp; Time</th>
-                  <th className="py-3 px-4">Type</th>
-                  <th className="py-3 px-4">Particulars &amp; Notes</th>
-                  <th className="py-3 px-4">Category</th>
-                  <th className="py-3 px-4 text-right">Amount</th>
-                  <th className="py-3 px-4 sm:px-6 text-right">Actions</th>
+                  <th className="py-3 px-4 sm:px-6">{t('roz.dateTimeCol')}</th>
+                  <th className="py-3 px-4">{t('roz.entryType')}</th>
+                  <th className="py-3 px-4">{t('roz.particularsNotesCol')}</th>
+                  <th className="py-3 px-4">{t('common.category')}</th>
+                  <th className="py-3 px-4 text-right">{t('common.amount')}</th>
+                  <th className="py-3 px-4 sm:px-6 text-right">{t('common.actions')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-800/60">
@@ -569,12 +571,12 @@ export const Rozmel: React.FC = () => {
                       {entry.type === 'in' ? (
                         <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 text-[11px] font-bold">
                           <ArrowDownLeft className="w-3.5 h-3.5" />
-                          Cash In (Jama)
+                          {t('roz.cashInJama')}
                         </span>
                       ) : (
                         <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-500/15 text-rose-300 border border-rose-500/30 text-[11px] font-bold">
                           <ArrowUpRight className="w-3.5 h-3.5" />
-                          Cash Out (Udhar)
+                          {t('roz.cashOutUdhar')}
                         </span>
                       )}
                     </td>
@@ -603,14 +605,14 @@ export const Rozmel: React.FC = () => {
                         <button
                           onClick={() => openEditModal(entry)}
                           className="p-1.5 text-slate-400 hover:text-amber-400 rounded-lg hover:bg-slate-800 transition-colors"
-                          title="Edit Entry"
+                          title={t('roz.editEntryTitle')}
                         >
                           <Edit2 className="w-3.5 h-3.5" />
                         </button>
                         <button
                           onClick={() => setEntryToDelete(entry)}
                           className="p-1.5 text-slate-400 hover:text-rose-400 rounded-lg hover:bg-slate-800 transition-colors"
-                          title="Delete Entry"
+                          title={t('roz.deleteEntryTitle')}
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -626,15 +628,15 @@ export const Rozmel: React.FC = () => {
 
       {/* Add / Edit Rozmel Entry Modal */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-xs">
-          <div className="w-full max-w-lg bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl overflow-hidden">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-xs overflow-y-auto">
+          <div className="w-full max-w-lg bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl overflow-hidden my-6">
             <div className="px-6 py-4 border-b border-slate-800 flex items-center justify-between">
               <div className="flex items-center gap-2.5">
                 <span className="p-1.5 rounded-lg bg-amber-500/15 text-amber-400">
                   <BookOpen className="w-4 h-4" />
                 </span>
                 <h3 className="text-base font-bold text-white">
-                  {editingEntry ? 'Edit Rozmel Cash Entry' : 'New Rozmel Cash Entry'}
+                  {editingEntry ? t('roz.modalEdit') : entryType === 'in' ? t('roz.modalAddIn') : t('roz.modalAddOut')}
                 </h3>
               </div>
               <button
@@ -645,34 +647,34 @@ export const Rozmel: React.FC = () => {
               </button>
             </div>
 
-            <form onSubmit={handleSaveEntry} className="p-6 space-y-4">
+            <form onSubmit={handleSaveEntry} className="p-6 space-y-4 max-h-[82vh] overflow-y-auto">
               {/* Type Toggle */}
               <div>
                 <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">
-                  Transaction Type *
+                  {t('roz.txTypeLabel')}
                 </label>
                 <div className="grid grid-cols-2 gap-2.5">
                   <button
                     type="button"
                     onClick={() => setEntryType('in')}
                     className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border text-xs font-bold transition-all ${entryType === 'in'
-                      ? 'bg-emerald-600/20 border-emerald-500 text-emerald-300 shadow-sm'
-                      : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-200'
+                        ? 'bg-emerald-600/20 border-emerald-500 text-emerald-300 shadow-sm'
+                        : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-200'
                       }`}
                   >
                     <ArrowDownLeft className="w-4 h-4" />
-                    <span>Cash In (Jama)</span>
+                    <span>{t('roz.cashInJama')}</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => setEntryType('out')}
                     className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border text-xs font-bold transition-all ${entryType === 'out'
-                      ? 'bg-rose-600/20 border-rose-500 text-rose-300 shadow-sm'
-                      : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-200'
+                        ? 'bg-rose-600/20 border-rose-500 text-rose-300 shadow-sm'
+                        : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-200'
                       }`}
                   >
                     <ArrowUpRight className="w-4 h-4" />
-                    <span>Cash Out (Udhar)</span>
+                    <span>{t('roz.cashOutUdhar')}</span>
                   </button>
                 </div>
               </div>
@@ -681,7 +683,7 @@ export const Rozmel: React.FC = () => {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">
-                    Date *
+                    {t('common.date')} *
                   </label>
                   <input
                     type="date"
@@ -693,7 +695,7 @@ export const Rozmel: React.FC = () => {
                 </div>
                 <div>
                   <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">
-                    Time
+                    {t('common.time')}
                   </label>
                   <input
                     type="time"
@@ -707,7 +709,7 @@ export const Rozmel: React.FC = () => {
               {/* Amount */}
               <div>
                 <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">
-                  Amount (₹) *
+                  {t('roz.amountLabel')}
                 </label>
                 <input
                   type="number"
@@ -716,7 +718,7 @@ export const Rozmel: React.FC = () => {
                   required
                   value={amount}
                   onChange={(e) => setAmount(e.target.value)}
-                  placeholder="Enter cash amount..."
+                  placeholder={t('roz.amountPlaceholder')}
                   className="w-full px-3 py-2.5 bg-slate-950 border border-slate-700 rounded-xl text-sm font-bold text-white placeholder-slate-500 focus:outline-hidden focus:border-amber-500"
                 />
               </div>
@@ -724,14 +726,14 @@ export const Rozmel: React.FC = () => {
               {/* Particulars */}
               <div>
                 <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">
-                  Particulars / Description *
+                  {t('roz.particulars')} *
                 </label>
                 <input
                   type="text"
                   required
                   value={particulars}
                   onChange={(e) => setParticulars(e.target.value)}
-                  placeholder="e.g., Counter cash sales, Tempo diesel, Tea/Shop expense..."
+                  placeholder={t('roz.particularsPlaceholder')}
                   className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-hidden focus:border-amber-500"
                 />
               </div>
@@ -739,14 +741,14 @@ export const Rozmel: React.FC = () => {
               {/* Category */}
               <div>
                 <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">
-                  Category
+                  {t('roz.categoryLabel')}
                 </label>
                 <input
                   type="text"
                   list="rozmel-categories"
                   value={category}
                   onChange={(e) => setCategory(e.target.value)}
-                  placeholder="Select or type category"
+                  placeholder={t('roz.categorySelectPlaceholder')}
                   className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-hidden focus:border-amber-500"
                 />
                 <datalist id="rozmel-categories">
@@ -759,13 +761,13 @@ export const Rozmel: React.FC = () => {
               {/* Notes */}
               <div>
                 <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">
-                  Notes (Optional)
+                  {t('common.notes')} ({t('common.optional')})
                 </label>
                 <textarea
                   rows={2}
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
-                  placeholder="Any additional manual remark..."
+                  placeholder={t('roz.notesPlaceholder')}
                   className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-hidden focus:border-amber-500 resize-none"
                 />
               </div>
@@ -776,18 +778,18 @@ export const Rozmel: React.FC = () => {
                   onClick={() => setIsModalOpen(false)}
                   className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold transition-colors"
                 >
-                  Cancel
+                  {t('common.cancel')}
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
                   className={`flex items-center gap-1.5 px-5 py-2 rounded-xl text-white text-xs font-bold shadow-lg transition-all disabled:opacity-50 ${entryType === 'in'
-                    ? 'bg-emerald-600 hover:bg-emerald-500'
-                    : 'bg-rose-600 hover:bg-rose-500'
+                      ? 'bg-emerald-600 hover:bg-emerald-500'
+                      : 'bg-rose-600 hover:bg-rose-500'
                     }`}
                 >
                   <CheckCircle2 className="w-4 h-4" />
-                  <span>{submitting ? 'Saving...' : editingEntry ? 'Update Entry' : 'Save Cash Entry'}</span>
+                  <span>{submitting ? t('common.saving') : editingEntry ? t('roz.updateEntryBtn') : t('roz.saveEntryBtn')}</span>
                 </button>
               </div>
             </form>
@@ -800,13 +802,17 @@ export const Rozmel: React.FC = () => {
         isOpen={!!entryToDelete}
         onClose={() => setEntryToDelete(null)}
         onConfirm={handleDeleteConfirm}
-        title="Delete Rozmel Entry"
+        title={t('roz.deleteConfirmTitle')}
         message={
           entryToDelete
-            ? `Are you sure you want to delete "${entryToDelete.particulars}" (${entryToDelete.type === 'in' ? '+' : '-'}₹${entryToDelete.amount.toLocaleString('en-IN')}) dated ${entryToDelete.entry_date}?`
+            ? t('roz.deleteMsg', {
+              name: entryToDelete.particulars,
+              amount: `${entryToDelete.type === 'in' ? '+' : '-'}₹${entryToDelete.amount.toLocaleString('en-IN')}`,
+              date: entryToDelete.entry_date,
+            })
             : ''
         }
-        confirmText="Delete Entry"
+        confirmText={t('roz.deleteBtnText')}
         isDestructive
         isLoading={deleting}
       />

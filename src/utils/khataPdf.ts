@@ -1,6 +1,7 @@
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { Bill, Khata } from '../types';
+import { PaperSize, normalizePaperSize } from './paperSize';
 
 function toPdfSafeText(text: string | undefined | null, fallback = ''): string {
   if (!text) return fallback;
@@ -25,30 +26,41 @@ export interface KhataPdfOptions {
   billsOverride?: Bill[];
   fromDate?: string;
   toDate?: string;
+  paperSize?: PaperSize;
 }
 
 export function generateKhataStatementPdf(
   khata: Khata,
   options: KhataPdfOptions = {}
-): { pdf: jsPDF; file: File; blob: Blob; fileName: string } {
+): { pdf: jsPDF; file: File; blob: Blob; fileName: string; paperSize: PaperSize } {
+  const settings = khata.settings;
+  const customer = khata.customer;
+  const paperSize = normalizePaperSize(
+    options.paperSize ?? settings?.default_share_paper_size,
+    'a4'
+  );
+  const isA5 = paperSize === 'a5';
+
   const sanitizedNum = khata.khata_number.replace(/[^a-zA-Z0-9_-]/g, '_');
   const sanitizedName = khata.customer_name.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 24);
-  const fileName = `Khata_${sanitizedNum}_${sanitizedName}.pdf`;
+  const fileName = isA5
+    ? `Khata_${sanitizedNum}_${sanitizedName}_A5.pdf`
+    : `Khata_${sanitizedNum}_${sanitizedName}.pdf`;
 
   const pdf = new jsPDF({
     orientation: 'portrait',
     unit: 'mm',
-    format: 'a4',
+    format: paperSize,
   });
 
-  const settings = khata.settings;
-  const customer = khata.customer;
   const companyName = toPdfSafeText(settings?.company_name, 'Bhawani Steel & Cement Traders');
 
-  const pageWidth = pdf.internal.pageSize.getWidth();
-  const margin = 12;
-  const contentWidth = pageWidth - margin * 2;
-  let currentY = 12;
+  const pageWidth = pdf.internal.pageSize.getWidth(); // A4: 210mm, A5: 148mm
+  const pageHeight = pdf.internal.pageSize.getHeight(); // A4: 297mm, A5: 210mm
+  const margin = isA5 ? 7 : 12;
+  const contentWidth = pageWidth - margin * 2; // A4: 186mm, A5: 134mm
+  const padX = isA5 ? 2 : 3;
+  let currentY = isA5 ? 7 : 12;
 
   // 1. Navy Blue Firm Banner
   const firmAddress = [settings?.address, settings?.city, settings?.state].filter(Boolean).join(', ');
@@ -57,43 +69,55 @@ export function generateKhataStatementPdf(
     [firmAddressFull, settings?.phone ? `Ph: ${settings.phone}` : ''].filter(Boolean).join('  |  ')
   );
 
-  const bannerH = firmSubline ? 17 : 13;
+  pdf.setFont('helvetica', 'normal');
+  pdf.setFontSize(isA5 ? 6.4 : 7.5);
+  const sublineLines = firmSubline ? pdf.splitTextToSize(firmSubline, contentWidth - 6) : [];
+  const bannerTitleFont = isA5 ? (companyName.length > 32 ? 11 : 12.5) : 15;
+  const bannerH = isA5
+    ? sublineLines.length
+      ? Math.max(13, 8.8 + sublineLines.length * 3)
+      : 10
+    : sublineLines.length
+    ? Math.max(17, 11.5 + sublineLines.length * 3.5)
+    : 13;
+
   pdf.setFillColor(30, 58, 95);
   pdf.rect(margin, currentY, contentWidth, bannerH, 'F');
 
   pdf.setTextColor(255, 255, 255);
   pdf.setFont('helvetica', 'bold');
-  pdf.setFontSize(15);
-  pdf.text(companyName, pageWidth / 2, currentY + (firmSubline ? 8 : 8.5), { align: 'center' });
+  pdf.setFontSize(bannerTitleFont);
+  pdf.text(companyName, pageWidth / 2, currentY + (isA5 ? 6.2 : 8), { align: 'center' });
 
-  if (firmSubline) {
+  if (sublineLines.length > 0) {
     pdf.setFont('helvetica', 'normal');
-    pdf.setFontSize(7.5);
+    pdf.setFontSize(isA5 ? 6.4 : 7.5);
     pdf.setTextColor(226, 232, 240);
-    pdf.text(firmSubline, pageWidth / 2, currentY + 13.5, { align: 'center' });
+    pdf.text(sublineLines, pageWidth / 2, currentY + (isA5 ? 10 : 13), { align: 'center' });
   }
 
-  currentY += bannerH + 5;
+  currentY += bannerH + (isA5 ? 3.8 : 5);
 
   // 2. Document Title
   pdf.setTextColor(15, 23, 42);
   pdf.setFont('helvetica', 'bold');
-  pdf.setFontSize(11);
+  pdf.setFontSize(isA5 ? 9.5 : 11);
   pdf.text('KHATA HISAB / ACCOUNT STATEMENT', pageWidth / 2, currentY, { align: 'center' });
-  currentY += 4.5;
+  currentY += isA5 ? 3.8 : 4.5;
 
-  const periodText = `Khata No: ${toPdfSafeText(khata.khata_number)}   |   Period: ${khata.start_date} to ${
+  const periodText = `Khata No: ${toPdfSafeText(khata.khata_number)}  |  ${khata.start_date} to ${
     khata.end_date || 'Present (Active)'
-  }   |   Status: ${khata.status === 'active' ? 'ACTIVE' : 'CLOSED'}`;
+  }  |  ${khata.status === 'active' ? 'ACTIVE' : 'CLOSED'}`;
   pdf.setFont('helvetica', 'bold');
-  pdf.setFontSize(8);
+  pdf.setFontSize(isA5 ? 6.8 : 8);
   pdf.setTextColor(71, 85, 105);
-  pdf.text(periodText, pageWidth / 2, currentY, { align: 'center' });
-  currentY += 4;
+  const periodLines = pdf.splitTextToSize(periodText, contentWidth);
+  pdf.text(periodLines, pageWidth / 2, currentY, { align: 'center' });
+  currentY += periodLines.length * (isA5 ? 3.2 : 3.8) + 1;
 
   if (options.fromDate || options.toDate) {
     pdf.setFont('helvetica', 'normal');
-    pdf.setFontSize(7.5);
+    pdf.setFontSize(isA5 ? 6.6 : 7.5);
     pdf.setTextColor(180, 83, 9);
     pdf.text(
       `Filtered Bills View: ${options.fromDate || 'Start'} to ${options.toDate || 'Latest'}`,
@@ -101,15 +125,16 @@ export function generateKhataStatementPdf(
       currentY,
       { align: 'center' }
     );
-    currentY += 4;
+    currentY += isA5 ? 3.4 : 4;
   }
 
   // 3. Customer & Financial Summary Box
-  const leftW = contentWidth * 0.54;
-  const rightW = contentWidth * 0.46;
+  const leftW = contentWidth * (isA5 ? 0.5 : 0.54);
   const custVillage = toPdfSafeText(customer?.village, '-');
-  const addrLines = pdf.splitTextToSize(`Village: ${custVillage}`, leftW - 6);
-  const boxH = Math.max(32, 20 + addrLines.length * 3.8);
+  pdf.setFont('helvetica', 'normal');
+  pdf.setFontSize(isA5 ? 7 : 8);
+  const addrLines = pdf.splitTextToSize(`Village: ${custVillage}`, leftW - padX * 2);
+  const boxH = Math.max(isA5 ? 27 : 32, (isA5 ? 17 : 20) + addrLines.length * (isA5 ? 3.2 : 3.8));
 
   pdf.setDrawColor(148, 163, 184);
   pdf.setLineWidth(0.3);
@@ -118,61 +143,67 @@ export function generateKhataStatementPdf(
 
   // Left: Customer Info
   pdf.setFont('helvetica', 'bold');
-  pdf.setFontSize(8.5);
+  pdf.setFontSize(isA5 ? 7.2 : 8.5);
   pdf.setTextColor(30, 58, 95);
-  pdf.text('PARTY / CUSTOMER DETAILS', margin + 3, currentY + 5);
+  pdf.text('PARTY / CUSTOMER DETAILS', margin + padX, currentY + (isA5 ? 4.2 : 5));
 
-  pdf.setFontSize(9);
+  pdf.setFontSize(isA5 ? 7.8 : 9);
   pdf.setTextColor(15, 23, 42);
   const accTag = khata.customer_account_number ? ` (A/C #${toPdfSafeText(khata.customer_account_number)})` : '';
-  pdf.text(`${toPdfSafeText(khata.customer_name)}${accTag}`, margin + 3, currentY + 10.5);
+  const partyTitle = pdf.splitTextToSize(`${toPdfSafeText(khata.customer_name)}${accTag}`, leftW - padX * 2)[0];
+  pdf.text(partyTitle, margin + padX, currentY + (isA5 ? 8.8 : 10.5));
 
   pdf.setFont('helvetica', 'normal');
-  pdf.setFontSize(8);
+  pdf.setFontSize(isA5 ? 6.9 : 8);
   pdf.setTextColor(51, 65, 85);
-  pdf.text(`Phone: ${toPdfSafeText(customer?.phone, '-')}`, margin + 3, currentY + 15);
-  pdf.text(`Khata Title: ${toPdfSafeText(khata.title, 'Material Khata')}`, margin + 3, currentY + 19.5);
-  pdf.text(addrLines, margin + 3, currentY + 24);
+  pdf.text(`Phone: ${toPdfSafeText(customer?.phone, '-')}`, margin + padX, currentY + (isA5 ? 12.6 : 15));
+  const khTitle = pdf.splitTextToSize(`Khata: ${toPdfSafeText(khata.title, 'Material Khata')}`, leftW - padX * 2)[0];
+  pdf.text(khTitle, margin + padX, currentY + (isA5 ? 16.4 : 19.5));
+  pdf.text(addrLines, margin + padX, currentY + (isA5 ? 20.2 : 24));
 
   // Right: Khata Financial Ledger Summary
-  const rx = margin + leftW + 3;
-  const rValX = margin + contentWidth - 3;
+  const rx = margin + leftW + padX;
+  const rValX = margin + contentWidth - padX;
   pdf.setFont('helvetica', 'bold');
-  pdf.setFontSize(8.5);
+  pdf.setFontSize(isA5 ? 7.2 : 8.5);
   pdf.setTextColor(30, 58, 95);
-  pdf.text('KHATA FINANCIAL SUMMARY', rx, currentY + 5);
+  pdf.text(isA5 ? 'FINANCIAL SUMMARY' : 'KHATA FINANCIAL SUMMARY', rx, currentY + (isA5 ? 4.2 : 5));
 
-  let ry = currentY + 10;
+  let ry = currentY + (isA5 ? 8.6 : 10);
   const drawStat = (label: string, val: string, color: [number, number, number] = [15, 23, 42], bold = false) => {
     pdf.setFont('helvetica', bold ? 'bold' : 'normal');
-    pdf.setFontSize(8);
+    pdf.setFontSize(isA5 ? 6.8 : 8);
     pdf.setTextColor(51, 65, 85);
     pdf.text(label, rx, ry);
     pdf.setFont('helvetica', 'bold');
     pdf.setTextColor(color[0], color[1], color[2]);
     pdf.text(val, rValX, ry, { align: 'right' });
-    ry += 4.6;
+    ry += isA5 ? 3.9 : 4.6;
   };
 
   if (khata.carried_forward_amount !== 0) {
-    drawStat('Opening / Carried Fwd:', formatRs(khata.carried_forward_amount), [30, 58, 95]);
+    drawStat(isA5 ? 'Carried Fwd:' : 'Opening / Carried Fwd:', formatRs(khata.carried_forward_amount), [30, 58, 95]);
   }
   const totalDeposited = khata.initial_advance + khata.additional_advance;
-  drawStat('Advance Deposited:', formatRs(totalDeposited), [6, 95, 70]);
-  drawStat('Total Available Credit:', formatRs(khata.total_advance), [15, 23, 42]);
-  drawStat('Total Billed / Used:', formatRs(khata.used_amount), [180, 83, 9]);
+  drawStat(isA5 ? 'Advance:' : 'Advance Deposited:', formatRs(totalDeposited), [6, 95, 70]);
+  drawStat(isA5 ? 'Total Credit:' : 'Total Available Credit:', formatRs(khata.total_advance), [15, 23, 42]);
+  drawStat(isA5 ? 'Used / Billed:' : 'Total Billed / Used:', formatRs(khata.used_amount), [180, 83, 9]);
 
-  const rem = khata.status === 'closed' && khata.closing_balance !== null && khata.closing_balance !== undefined
-    ? khata.closing_balance
-    : khata.remaining_amount;
-  const remLabel = khata.status === 'closed'
-    ? (khata.close_action === 'carried_forward' ? 'Carried Forward Balance:' : 'Closing / Written Off:')
-    : rem < 0
-    ? 'Overused / Due Balance:'
-    : 'Remaining Khata Balance:';
+  const rem =
+    khata.status === 'closed' && khata.closing_balance !== null && khata.closing_balance !== undefined
+      ? khata.closing_balance
+      : khata.remaining_amount;
+  const remLabel =
+    khata.status === 'closed'
+      ? khata.close_action === 'carried_forward'
+        ? isA5 ? 'Carried Fwd:' : 'Carried Forward Balance:'
+        : isA5 ? 'Closing Bal:' : 'Closing / Written Off:'
+      : rem < 0
+      ? isA5 ? 'Due Balance:' : 'Overused / Due Balance:'
+      : isA5 ? 'Remaining Bal:' : 'Remaining Khata Balance:';
   drawStat(remLabel, formatRs(rem), rem >= 0 ? [6, 95, 70] : [185, 28, 28], true);
 
-  currentY += boxH + 5;
+  currentY += boxH + (isA5 ? 4 : 5);
 
   // 4. Bills Under This Khata
   const sourceBills = (options.billsOverride ?? khata.bills ?? []).slice().sort((a, b) => {
@@ -181,17 +212,17 @@ export function generateKhataStatementPdf(
   });
 
   pdf.setFont('helvetica', 'bold');
-  pdf.setFontSize(9);
+  pdf.setFontSize(isA5 ? 7.8 : 9);
   pdf.setTextColor(30, 58, 95);
   pdf.text(`BILLS CHARGED TO THIS KHATA (${sourceBills.length})`, margin, currentY);
-  currentY += 2.5;
+  currentY += 2.2;
 
   if (sourceBills.length === 0) {
     pdf.setFont('helvetica', 'italic');
-    pdf.setFontSize(8);
+    pdf.setFontSize(isA5 ? 7 : 8);
     pdf.setTextColor(100, 116, 139);
     pdf.text('No bills have been recorded under this Khata for the selected period.', margin, currentY + 4);
-    currentY += 10;
+    currentY += 9;
   } else {
     const billRows = sourceBills.map((b, idx) => {
       const itemsText = (b.items || [])
@@ -212,36 +243,49 @@ export function generateKhataStatementPdf(
     const filteredTotal = sourceBills.reduce((s, b) => s + b.total_amount, 0);
     billRows.push(['', 'TOTAL', `${sourceBills.length} Bill(s)`, '', formatRs(filteredTotal), '']);
 
+    // Exact column widths summing to contentWidth (A4: 186mm, A5: 134mm)
+    const billColW = isA5
+      ? { 0: 7, 1: 23, 2: 17, 3: 43, 4: 22, 5: 22 }
+      : { 0: 10, 1: 30, 2: 21, 3: 71, 4: 27, 5: 27 };
+
     autoTable(pdf, {
       startY: currentY,
       margin: { left: margin, right: margin },
-      head: [['Sr.', 'Bill No.', 'Date', 'Material Items & Details', 'Bill Amount', 'Khata Bal. After']],
+      head: [[
+        'Sr.',
+        'Bill No.',
+        'Date',
+        isA5 ? 'Items / Details' : 'Material Items & Details',
+        isA5 ? 'Amount' : 'Bill Amount',
+        isA5 ? 'Bal. After' : 'Khata Bal. After',
+      ]],
       body: billRows,
       theme: 'grid',
       styles: {
         lineColor: [148, 163, 184],
         lineWidth: 0.25,
         font: 'helvetica',
-        fontSize: 7.8,
-        cellPadding: 2.2,
+        fontSize: isA5 ? 6.6 : 7.8,
+        cellPadding: isA5 ? 1.5 : 2.2,
         textColor: [15, 23, 42],
+        overflow: 'linebreak',
       },
       headStyles: {
         fillColor: [30, 58, 95],
         textColor: [255, 255, 255],
         fontStyle: 'bold',
-        fontSize: 8,
+        fontSize: isA5 ? 6.6 : 8,
       },
       alternateRowStyles: {
         fillColor: [248, 250, 252],
       },
       columnStyles: {
-        0: { cellWidth: 10, halign: 'center' },
-        1: { cellWidth: 30, fontStyle: 'bold' },
-        2: { cellWidth: 21, halign: 'center' },
-        3: { cellWidth: 71 },
-        4: { cellWidth: 27, halign: 'right', fontStyle: 'bold' },
-        5: { cellWidth: 27, halign: 'right' },
+        0: { cellWidth: billColW[0], halign: 'center' },
+        1: { cellWidth: billColW[1], fontStyle: 'bold' },
+        2: { cellWidth: billColW[2], halign: 'center' },
+        3: { cellWidth: billColW[3] },
+        4: { cellWidth: billColW[4], halign: 'right', fontStyle: 'bold' },
+        5: { cellWidth: billColW[5], halign: 'right' },
       },
       didParseCell: (data) => {
         if (data.row.index === billRows.length - 1) {
@@ -251,21 +295,21 @@ export function generateKhataStatementPdf(
       },
     });
 
-    currentY = ((pdf as any).lastAutoTable?.finalY || currentY + 30) + 6;
+    currentY = ((pdf as any).lastAutoTable?.finalY || currentY + 25) + (isA5 ? 4.5 : 6);
   }
 
   // 5. Pre-decided Stock Allocation Table (if present)
   if (khata.stock_items && khata.stock_items.length > 0) {
-    if (currentY > pdf.internal.pageSize.getHeight() - 45) {
+    if (currentY > pageHeight - (isA5 ? 36 : 45)) {
       pdf.addPage();
-      currentY = margin + 4;
+      currentY = margin + 3;
     }
 
     pdf.setFont('helvetica', 'bold');
-    pdf.setFontSize(9);
+    pdf.setFontSize(isA5 ? 7.8 : 9);
     pdf.setTextColor(30, 58, 95);
     pdf.text('PRE-DECIDED KHATA STOCK ALLOCATION', margin, currentY);
-    currentY += 2.5;
+    currentY += 2.2;
 
     const stockRows = khata.stock_items.map((st, idx) => {
       const isOpenQty = st.allocated_quantity === null || st.allocated_quantity === undefined;
@@ -277,59 +321,73 @@ export function generateKhataStatementPdf(
         toPdfSafeText(`${st.product_name} (${st.variant_name})`),
         toPdfSafeText(st.unit),
         formatRs(st.rate),
-        isOpenQty ? 'Optional / Open' : `${st.allocated_quantity!.toLocaleString('en-IN')}`,
+        isOpenQty ? (isA5 ? 'Open' : 'Optional / Open') : `${st.allocated_quantity!.toLocaleString('en-IN')}`,
         `${st.used_quantity.toLocaleString('en-IN')}`,
         remQty === null ? '-' : `${remQty.toLocaleString('en-IN')}`,
       ];
     });
 
+    // Exact column widths summing to contentWidth (A4: 186mm, A5: 134mm)
+    const stockColW = isA5
+      ? { 0: 7, 1: 39, 2: 15, 3: 19, 4: 19, 5: 16, 6: 19 }
+      : { 0: 10, 1: 60, 2: 20, 3: 24, 4: 24, 5: 22, 6: 26 };
+
     autoTable(pdf, {
       startY: currentY,
       margin: { left: margin, right: margin },
-      head: [['Sr.', 'Material / Variant', 'Unit', 'Fixed Rate', 'Pre-decided Qty', 'Used Qty', 'Remaining Qty']],
+      head: [[
+        'Sr.',
+        isA5 ? 'Material' : 'Material / Variant',
+        'Unit',
+        'Rate',
+        isA5 ? 'Decided' : 'Pre-decided Qty',
+        'Used',
+        'Rem.',
+      ]],
       body: stockRows,
       theme: 'grid',
       styles: {
         lineColor: [148, 163, 184],
         lineWidth: 0.25,
         font: 'helvetica',
-        fontSize: 7.8,
-        cellPadding: 2.2,
+        fontSize: isA5 ? 6.5 : 7.8,
+        cellPadding: isA5 ? 1.5 : 2.2,
         textColor: [15, 23, 42],
+        overflow: 'linebreak',
       },
       headStyles: {
         fillColor: [51, 65, 85],
         textColor: [255, 255, 255],
         fontStyle: 'bold',
-        fontSize: 8,
+        fontSize: isA5 ? 6.5 : 8,
       },
       columnStyles: {
-        0: { cellWidth: 10, halign: 'center' },
-        1: { cellWidth: 60, fontStyle: 'bold' },
-        2: { cellWidth: 20, halign: 'center' },
-        3: { cellWidth: 24, halign: 'right' },
-        4: { cellWidth: 24, halign: 'right' },
-        5: { cellWidth: 22, halign: 'right' },
-        6: { cellWidth: 26, halign: 'right', fontStyle: 'bold' },
+        0: { cellWidth: stockColW[0], halign: 'center' },
+        1: { cellWidth: stockColW[1], fontStyle: 'bold' },
+        2: { cellWidth: stockColW[2], halign: 'center' },
+        3: { cellWidth: stockColW[3], halign: 'right' },
+        4: { cellWidth: stockColW[4], halign: 'right' },
+        5: { cellWidth: stockColW[5], halign: 'right' },
+        6: { cellWidth: stockColW[6], halign: 'right', fontStyle: 'bold' },
       },
     });
 
-    currentY = ((pdf as any).lastAutoTable?.finalY || currentY + 25) + 6;
+    currentY = ((pdf as any).lastAutoTable?.finalY || currentY + 25) + (isA5 ? 4.5 : 6);
   }
 
   // 6. Advance Deposits & Settlement Log
   const advanceTxs = (khata.transactions || []).filter(t => t.type !== 'bill_usage' && t.type !== 'bill_reversal');
   if (advanceTxs.length > 0) {
-    if (currentY > pdf.internal.pageSize.getHeight() - 40) {
+    if (currentY > pageHeight - (isA5 ? 32 : 40)) {
       pdf.addPage();
-      currentY = margin + 4;
+      currentY = margin + 3;
     }
 
     pdf.setFont('helvetica', 'bold');
-    pdf.setFontSize(9);
+    pdf.setFontSize(isA5 ? 7.8 : 9);
     pdf.setTextColor(30, 58, 95);
     pdf.text('ADVANCE DEPOSITS & SETTLEMENT HISTORY', margin, currentY);
-    currentY += 2.5;
+    currentY += 2.2;
 
     const txRows = advanceTxs
       .slice()
@@ -342,6 +400,11 @@ export function generateKhataStatementPdf(
         formatRs(t.amount),
       ]);
 
+    // Exact column widths summing to contentWidth (A4: 186mm, A5: 134mm)
+    const txColW = isA5
+      ? { 0: 17, 1: 25, 2: 19, 3: 49, 4: 24 }
+      : { 0: 22, 1: 34, 2: 26, 3: 74, 4: 30 };
+
     autoTable(pdf, {
       startY: currentY,
       margin: { left: margin, right: margin },
@@ -352,59 +415,62 @@ export function generateKhataStatementPdf(
         lineColor: [148, 163, 184],
         lineWidth: 0.25,
         font: 'helvetica',
-        fontSize: 7.8,
-        cellPadding: 2.2,
+        fontSize: isA5 ? 6.5 : 7.8,
+        cellPadding: isA5 ? 1.5 : 2.2,
         textColor: [15, 23, 42],
+        overflow: 'linebreak',
       },
       headStyles: {
         fillColor: [51, 65, 85],
         textColor: [255, 255, 255],
         fontStyle: 'bold',
-        fontSize: 8,
+        fontSize: isA5 ? 6.5 : 8,
       },
       columnStyles: {
-        0: { cellWidth: 22, halign: 'center' },
-        1: { cellWidth: 34, fontStyle: 'bold' },
-        2: { cellWidth: 26, halign: 'center' },
-        3: { cellWidth: 74 },
-        4: { cellWidth: 30, halign: 'right', fontStyle: 'bold' },
+        0: { cellWidth: txColW[0], halign: 'center' },
+        1: { cellWidth: txColW[1], fontStyle: 'bold' },
+        2: { cellWidth: txColW[2], halign: 'center' },
+        3: { cellWidth: txColW[3] },
+        4: { cellWidth: txColW[4], halign: 'right', fontStyle: 'bold' },
       },
     });
 
-    currentY = ((pdf as any).lastAutoTable?.finalY || currentY + 25) + 6;
+    currentY = ((pdf as any).lastAutoTable?.finalY || currentY + 25) + (isA5 ? 4.5 : 6);
   }
 
   // 7. Closure Note & Footer
   if (khata.status === 'closed') {
-    if (currentY > pdf.internal.pageSize.getHeight() - 25) {
+    if (currentY > pageHeight - 22) {
       pdf.addPage();
-      currentY = margin + 4;
+      currentY = margin + 3;
     }
-    pdf.setFillColor(248, 250, 252);
-    pdf.setDrawColor(148, 163, 184);
-    pdf.rect(margin, currentY, contentWidth, 12, 'FD');
     pdf.setFont('helvetica', 'bold');
-    pdf.setFontSize(8);
-    pdf.setTextColor(30, 41, 59);
+    pdf.setFontSize(isA5 ? 6.8 : 8);
     const closureMsg = `Khata Closed on ${khata.end_date || '-'} (${toPdfSafeText(
       khata.close_action?.replace(/_/g, ' '),
       'Closed'
     )})${khata.close_notes ? ` - ${toPdfSafeText(khata.close_notes)}` : ''}`;
-    pdf.text(closureMsg, margin + 3, currentY + 7.5);
-    currentY += 16;
+    const closureLines = pdf.splitTextToSize(closureMsg, contentWidth - padX * 2);
+    const closureH = Math.max(isA5 ? 9 : 12, closureLines.length * (isA5 ? 3.2 : 3.8) + 4.5);
+    pdf.setFillColor(248, 250, 252);
+    pdf.setDrawColor(148, 163, 184);
+    pdf.rect(margin, currentY, contentWidth, closureH, 'FD');
+    pdf.setTextColor(30, 41, 59);
+    pdf.text(closureLines, margin + padX, currentY + (isA5 ? 4.8 : 6.5));
+    currentY += closureH + 4;
   }
 
   pdf.setFont('helvetica', 'normal');
-  pdf.setFontSize(8);
+  pdf.setFontSize(isA5 ? 6.8 : 8);
   pdf.setTextColor(100, 116, 139);
-  pdf.text(`Generated by ${companyName}`, pageWidth / 2, Math.min(currentY + 4, pdf.internal.pageSize.getHeight() - 10), {
+  pdf.text(`Generated by ${companyName}`, pageWidth / 2, Math.min(currentY + 4, pageHeight - 7), {
     align: 'center',
   });
 
   const blob = pdf.output('blob');
   const file = new File([blob], fileName, { type: 'application/pdf' });
 
-  return { pdf, file, blob, fileName };
+  return { pdf, file, blob, fileName, paperSize };
 }
 
 export async function shareOrDownloadKhataPdf(
@@ -413,7 +479,7 @@ export async function shareOrDownloadKhataPdf(
   onNotify?: (msg: string, type: 'success' | 'error' | 'info') => void
 ): Promise<void> {
   try {
-    const { pdf, file, fileName } = generateKhataStatementPdf(khata, options);
+    const { pdf, file, fileName, paperSize } = generateKhataStatementPdf(khata, options);
 
     const canShareFiles =
       typeof navigator !== 'undefined' &&
@@ -424,11 +490,11 @@ export async function shareOrDownloadKhataPdf(
     if (canShareFiles) {
       try {
         await navigator.share({
-          title: `Khata Statement ${khata.khata_number}`,
+          title: `Khata Statement ${khata.khata_number} (${paperSize.toUpperCase()})`,
           text: `Khata Hisab for ${khata.customer_name} (${khata.khata_number}) • Remaining Balance: Rs. ${khata.remaining_amount.toLocaleString('en-IN')}`,
           files: [file],
         });
-        if (onNotify) onNotify('Shared Khata PDF statement!', 'success');
+        if (onNotify) onNotify(`Shared Khata PDF statement (${paperSize.toUpperCase()})!`, 'success');
         return;
       } catch (shareErr: any) {
         if (shareErr?.name === 'AbortError') return;
@@ -436,7 +502,7 @@ export async function shareOrDownloadKhataPdf(
     }
 
     pdf.save(fileName);
-    if (onNotify) onNotify(`Khata Statement PDF downloaded (${fileName})!`, 'success');
+    if (onNotify) onNotify(`Khata Statement PDF (${paperSize.toUpperCase()}) downloaded (${fileName})!`, 'success');
   } catch (err: any) {
     if (onNotify) onNotify(err?.message || 'Failed to generate Khata PDF.', 'error');
     throw err;

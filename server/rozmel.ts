@@ -110,7 +110,15 @@ rozmelRouter.get('/', (req: AuthRequest, res: Response) => {
 
 // Create new manual Rozmel cash entry
 rozmelRouter.post('/', (req: AuthRequest, res: Response) => {
-  const { entry_date, entry_time, type, amount, particulars, category, notes } = req.body;
+  const {
+    entry_date,
+    entry_time,
+    type,
+    amount,
+    particulars,
+    category,
+    notes,
+  } = req.body;
 
   if (type !== 'in' && type !== 'out') {
     return res.status(400).json({ success: false, message: 'Entry type must be Cash In (in) or Cash Out (out).' });
@@ -158,7 +166,15 @@ rozmelRouter.post('/', (req: AuthRequest, res: Response) => {
 // Update Rozmel entry
 rozmelRouter.put('/:id', (req: AuthRequest, res: Response) => {
   const { id } = req.params;
-  const { entry_date, entry_time, type, amount, particulars, category, notes } = req.body;
+  const {
+    entry_date,
+    entry_time,
+    type,
+    amount,
+    particulars,
+    category,
+    notes,
+  } = req.body;
 
   const db = getDatabase();
   const entry = db.rozmel_entries.find(e => e.id === id);

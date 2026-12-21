@@ -1,11 +1,11 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { 
-  History, 
-  Search, 
-  Calendar, 
-  IndianRupee, 
-  RefreshCw, 
-  Download, 
+import {
+  History,
+  Search,
+  Calendar,
+  IndianRupee,
+  RefreshCw,
+  Download,
   CreditCard,
   ChevronLeft,
   ChevronRight,
@@ -14,9 +14,11 @@ import {
 import { Payment } from '../types';
 import { api } from '../services/api';
 import { useToast } from '../context/ToastContext';
+import { useLanguage } from '../context/LanguageContext';
 
 export const PaymentAudit: React.FC = () => {
   const { showToast } = useToast();
+  const { t, tPaymentMode, tPaymentStatus, tServerMessage } = useLanguage();
   const [payments, setPayments] = useState<Payment[]>([]);
   const [totalReceived, setTotalReceived] = useState<number>(0);
   const [loading, setLoading] = useState<boolean>(true);
@@ -51,11 +53,11 @@ export const PaymentAudit: React.FC = () => {
         setTotalCount(res.pagination.total);
       }
     } catch (err: any) {
-      showToast(err.message || 'Failed to load payment audit records.', 'error');
+      showToast(tServerMessage(err.message) || t('audit.loadError'), 'error');
     } finally {
       setLoading(false);
     }
-  }, [search, paymentMode, fromDate, toDate, page, showToast]);
+  }, [search, paymentMode, fromDate, toDate, page, showToast, t, tServerMessage]);
 
   useEffect(() => {
     fetchPayments();
@@ -64,7 +66,7 @@ export const PaymentAudit: React.FC = () => {
   const exportCSV = () => {
     if (payments.length === 0) return;
     const headers = ['Payment ID,Bill Number,Customer,Date,Mode,Ref No,Previous Paid,Amount Received,New Paid,Balance Remaining,Status,Notes,Created By'];
-    const rows = payments.map(p => 
+    const rows = payments.map(p =>
       `"${p.id}","${p.bill_number}","${p.customer_name}","${p.payment_date}","${p.payment_mode}","${p.reference_number || ''}",${p.previous_paid_amount},${p.amount},${p.new_paid_amount},${p.remaining_amount},"${p.payment_status}","${p.notes || ''}","${p.created_by}"`
     );
     const csvContent = 'data:text/csv;charset=utf-8,' + [headers, ...rows].join('\n');
@@ -75,7 +77,7 @@ export const PaymentAudit: React.FC = () => {
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
-    showToast('Payment audit records exported to CSV successfully.', 'success');
+    showToast(t('audit.csvExported'), 'success');
   };
 
   return (
@@ -85,10 +87,10 @@ export const PaymentAudit: React.FC = () => {
         <div>
           <h2 className="text-xl font-bold text-white tracking-tight flex items-center gap-2">
             <History className="w-5 h-5 text-emerald-400" />
-            Financial Payment Audit Trail
+            {t('audit.title')}
           </h2>
           <p className="text-xs text-slate-400 mt-1">
-            Immutable transaction records of all cash, UPI, bank transfers, and cheque receipts with ledger balances.
+            {t('audit.subtitle')}
           </p>
         </div>
 
@@ -96,7 +98,7 @@ export const PaymentAudit: React.FC = () => {
           <button
             onClick={() => fetchPayments()}
             className="p-2.5 rounded-xl border border-slate-700 bg-slate-800/80 hover:bg-slate-700 text-slate-300 hover:text-white transition-colors"
-            title="Refresh list"
+            title={t('common.refresh')}
           >
             <RefreshCw className="w-4 h-4" />
           </button>
@@ -106,7 +108,7 @@ export const PaymentAudit: React.FC = () => {
             className="flex items-center gap-2 px-3.5 py-2.5 rounded-xl border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold transition-colors disabled:opacity-40"
           >
             <Download className="w-4 h-4" />
-            <span>Export CSV</span>
+            <span>{t('audit.exportCsv')}</span>
           </button>
         </div>
       </div>
@@ -115,14 +117,14 @@ export const PaymentAudit: React.FC = () => {
       <div className="p-4 bg-slate-900 border border-slate-800 rounded-2xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
           <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider block">
-            Total Funds Filtered &amp; Recorded
+            {t('audit.totalReceived')}
           </span>
           <div className="text-2xl font-black text-emerald-400 mt-0.5">
             ₹{totalReceived.toLocaleString('en-IN')}
           </div>
         </div>
         <div className="text-xs text-slate-400">
-          Total audit entries found: <span className="font-bold text-white">{totalCount}</span>
+          {t('audit.totalRecords')}: <span className="font-bold text-white">{totalCount}</span>
         </div>
       </div>
 
@@ -138,7 +140,7 @@ export const PaymentAudit: React.FC = () => {
                 setSearch(e.target.value);
                 setPage(1);
               }}
-              placeholder="Search by customer, bill no, or UTR..."
+              placeholder={t('audit.searchPlaceholder')}
               className="w-full pl-9 pr-3 py-2 bg-slate-950/80 border border-slate-700/80 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-hidden focus:border-amber-500"
             />
           </div>
@@ -152,11 +154,11 @@ export const PaymentAudit: React.FC = () => {
               }}
               className="w-full px-3 py-2 bg-slate-950/80 border border-slate-700/80 rounded-xl text-xs text-white focus:outline-hidden focus:border-amber-500"
             >
-              <option value="All">All Modes (Cash, UPI, NEFT, Cheque)</option>
-              <option value="Cash">Cash</option>
-              <option value="UPI">UPI / QR</option>
-              <option value="Bank Transfer/NEFT">Bank Transfer (NEFT/RTGS)</option>
-              <option value="Cheque">Cheque</option>
+              <option value="All">{t('audit.allModes')}</option>
+              <option value="Cash">{tPaymentMode('Cash')}</option>
+              <option value="UPI">{tPaymentMode('UPI')}</option>
+              <option value="Bank Transfer/NEFT">{tPaymentMode('Bank Transfer/NEFT')}</option>
+              <option value="Cheque">{tPaymentMode('Cheque')}</option>
             </select>
           </div>
 
@@ -169,7 +171,7 @@ export const PaymentAudit: React.FC = () => {
                 setPage(1);
               }}
               className="w-1/2 px-2.5 py-1.5 bg-slate-950/80 border border-slate-700/80 rounded-xl text-xs text-white focus:outline-hidden focus:border-amber-500"
-              title="From date"
+              title={t('audit.fromDate')}
             />
             <span className="text-slate-500 text-xs">-</span>
             <input
@@ -180,7 +182,7 @@ export const PaymentAudit: React.FC = () => {
                 setPage(1);
               }}
               className="w-1/2 px-2.5 py-1.5 bg-slate-950/80 border border-slate-700/80 rounded-xl text-xs text-white focus:outline-hidden focus:border-amber-500"
-              title="To date"
+              title={t('audit.toDate')}
             />
           </div>
         </div>
@@ -190,16 +192,16 @@ export const PaymentAudit: React.FC = () => {
       {loading ? (
         <div className="flex flex-col items-center justify-center py-16">
           <div className="w-8 h-8 border-3 border-amber-500/20 border-t-amber-500 rounded-full animate-spin" />
-          <p className="mt-3 text-xs text-slate-400">Loading audit records...</p>
+          <p className="mt-3 text-xs text-slate-400">{t('audit.loadingAudit')}</p>
         </div>
       ) : payments.length === 0 ? (
         <div className="p-12 text-center bg-slate-900 border border-slate-800 rounded-2xl">
           <History className="w-12 h-12 text-slate-600 mx-auto mb-3" />
-          <h3 className="text-base font-bold text-white mb-1">No Payment Records Found</h3>
+          <h3 className="text-base font-bold text-white mb-1">{t('audit.noPayments')}</h3>
           <p className="text-xs text-slate-400 max-w-sm mx-auto">
             {search || paymentMode !== 'All' || fromDate
-              ? 'No payments match the filter criteria.'
-              : 'Payments recorded against bills will appear here with permanent audit history.'}
+              ? t('audit.noMatchFilter')
+              : t('audit.emptyHint')}
           </p>
         </div>
       ) : (
@@ -208,16 +210,16 @@ export const PaymentAudit: React.FC = () => {
             <table className="w-full text-left text-xs">
               <thead>
                 <tr className="border-b border-slate-800 bg-slate-950/60 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
-                  <th className="py-3 px-4 sm:px-6">Payment ID</th>
-                  <th className="py-3 px-4">Bill No</th>
-                  <th className="py-3 px-4">Customer</th>
-                  <th className="py-3 px-4">Date &amp; Mode</th>
-                  <th className="py-3 px-4 text-right">Previous Paid</th>
-                  <th className="py-3 px-4 text-right">Amount Received</th>
-                  <th className="py-3 px-4 text-right">New Paid</th>
-                  <th className="py-3 px-4 text-right">Remaining Balance</th>
-                  <th className="py-3 px-4 text-center">Status</th>
-                  <th className="py-3 px-4 sm:px-6">Audit Info</th>
+                  <th className="py-3 px-4 sm:px-6">{t('audit.paymentId')}</th>
+                  <th className="py-3 px-4">{t('common.billNo')}</th>
+                  <th className="py-3 px-4">{t('common.party')}</th>
+                  <th className="py-3 px-4">{t('audit.dateMode')}</th>
+                  <th className="py-3 px-4 text-right">{t('audit.prevPaid')}</th>
+                  <th className="py-3 px-4 text-right">{t('audit.receivedAmt')}</th>
+                  <th className="py-3 px-4 text-right">{t('audit.newPaid')}</th>
+                  <th className="py-3 px-4 text-right">{t('audit.remaining')}</th>
+                  <th className="py-3 px-4 text-center">{t('common.status')}</th>
+                  <th className="py-3 px-4 sm:px-6">{t('audit.auditInfo')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-800/60">
@@ -235,11 +237,11 @@ export const PaymentAudit: React.FC = () => {
                     <td className="py-3 px-4 whitespace-nowrap">
                       <div className="text-slate-300">{p.payment_date}</div>
                       <span className="text-[10px] font-semibold px-1.5 py-0.2 rounded bg-slate-800 text-slate-300 border border-slate-700">
-                        {p.payment_mode}
+                        {tPaymentMode(p.payment_mode)}
                       </span>
                       {p.reference_number && (
                         <div className="text-[10px] font-mono text-slate-500 mt-0.5">
-                          Ref: {p.reference_number}
+                          {t('audit.refPrefix')} {p.reference_number}
                         </div>
                       )}
                     </td>
@@ -256,16 +258,15 @@ export const PaymentAudit: React.FC = () => {
                       ₹{p.remaining_amount.toLocaleString('en-IN')}
                     </td>
                     <td className="py-3 px-4 text-center whitespace-nowrap">
-                      <span className={`px-2 py-0.5 rounded text-[10px] font-semibold ${
-                        p.payment_status === 'Full Paid'
+                      <span className={`px-2 py-0.5 rounded text-[10px] font-semibold ${p.payment_status === 'Full Paid'
                           ? 'bg-emerald-500/20 text-emerald-300'
                           : 'bg-amber-500/20 text-amber-300'
-                      }`}>
-                        {p.payment_status}
+                        }`}>
+                        {tPaymentStatus(p.payment_status)}
                       </span>
                     </td>
                     <td className="py-3 px-4 sm:px-6 text-[11px] text-slate-400">
-                      <div>By: {p.created_by}</div>
+                      <div>{t('audit.byPrefix')} {p.created_by}</div>
                       {p.notes && <div className="text-slate-500 italic truncate max-w-xs">{p.notes}</div>}
                     </td>
                   </tr>
@@ -277,7 +278,7 @@ export const PaymentAudit: React.FC = () => {
           {totalPages > 1 && (
             <div className="p-4 border-t border-slate-800 flex items-center justify-between text-xs text-slate-400">
               <div>
-                Page {page} of {totalPages} ({totalCount} total audit records)
+                {t('audit.pageOf', { page, total: totalPages, count: totalCount })}
               </div>
               <div className="flex items-center gap-2">
                 <button

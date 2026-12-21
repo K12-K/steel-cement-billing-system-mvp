@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { Eye, EyeOff, Lock, Mail, Building2, ArrowRight, ShieldCheck } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { useLanguage } from '../context/LanguageContext';
+import { LanguageSwitcher } from '../components/LanguageSwitcher';
 
 interface LoginProps {
   onNavigate: (view: string) => void;
@@ -8,6 +10,7 @@ interface LoginProps {
 
 export const Login: React.FC<LoginProps> = ({ onNavigate }) => {
   const { login } = useAuth();
+  const { t } = useLanguage();
   const [email, setEmail] = useState<string>('');
   const [password, setPassword] = useState<string>('');
   const [showPassword, setShowPassword] = useState<boolean>(false);
@@ -19,7 +22,7 @@ export const Login: React.FC<LoginProps> = ({ onNavigate }) => {
     setError(null);
 
     if (!email.trim() || !password) {
-      setError('Please provide both your email address and password.');
+      setError(t('auth.fillAllFields'));
       return;
     }
 
@@ -27,7 +30,7 @@ export const Login: React.FC<LoginProps> = ({ onNavigate }) => {
     const success = await login(email.trim(), password);
     setLoading(false);
     if (!success) {
-      setError('Invalid email or password. Please try again.');
+      setError(t('auth.loginFailed'));
     }
   };
 
@@ -39,6 +42,11 @@ export const Login: React.FC<LoginProps> = ({ onNavigate }) => {
 
   return (
     <div className="min-h-screen bg-slate-950 flex flex-col justify-center py-12 sm:px-6 lg:px-8 relative overflow-hidden">
+      {/* Language Switcher */}
+      <div className="absolute top-4 right-4 z-20">
+        <LanguageSwitcher />
+      </div>
+
       {/* Background industrial graphic glow */}
       <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-96 h-96 bg-amber-600/10 rounded-full blur-3xl pointer-events-none" />
       <div className="absolute bottom-10 right-10 w-80 h-80 bg-orange-600/10 rounded-full blur-3xl pointer-events-none" />
@@ -50,10 +58,10 @@ export const Login: React.FC<LoginProps> = ({ onNavigate }) => {
             <Building2 className="w-8 h-8" />
           </div>
           <h2 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
-            Steel &amp; Cement Billing
+            {t('auth.signInTitle')}
           </h2>
           <p className="mt-2 text-xs sm:text-sm text-slate-400">
-            Sign in with your registered email and password to manage inventory, billing &amp; payments.
+            {t('auth.signInSub')}
           </p>
         </div>
 
@@ -68,7 +76,7 @@ export const Login: React.FC<LoginProps> = ({ onNavigate }) => {
 
             <div>
               <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
-                Email Address
+                {t('auth.email')}
               </label>
               <div className="relative">
                 <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
@@ -88,14 +96,14 @@ export const Login: React.FC<LoginProps> = ({ onNavigate }) => {
             <div>
               <div className="flex items-center justify-between mb-1.5">
                 <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider">
-                  Password
+                  {t('auth.password')}
                 </label>
                 <button
                   type="button"
                   onClick={() => onNavigate('forgot-password')}
-                  className="text-xs font-medium text-amber-400 hover:text-amber-300 hover:underline"
+                  className="text-xs font-medium text-amber-400 hover:text-amber-300 hover:underline cursor-pointer"
                 >
-                  Forgot password?
+                  {t('auth.forgotPassword')}
                 </button>
               </div>
               <div className="relative">
@@ -113,8 +121,7 @@ export const Login: React.FC<LoginProps> = ({ onNavigate }) => {
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 hover:text-slate-200"
-                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 hover:text-slate-200 cursor-pointer"
                 >
                   {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
@@ -124,16 +131,16 @@ export const Login: React.FC<LoginProps> = ({ onNavigate }) => {
             <button
               type="submit"
               disabled={loading}
-              className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-sm font-semibold text-white bg-amber-600 hover:bg-amber-500 active:bg-amber-700 shadow-lg shadow-amber-950/50 transition-colors disabled:opacity-50"
+              className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-sm font-semibold text-white bg-amber-600 hover:bg-amber-500 active:bg-amber-700 shadow-lg shadow-amber-950/50 transition-colors disabled:opacity-50 cursor-pointer"
             >
               {loading ? (
                 <>
                   <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                  Signing in...
+                  {t('auth.signingIn')}
                 </>
               ) : (
                 <>
-                  <span>Sign In</span>
+                  <span>{t('auth.signInBtn')}</span>
                   <ArrowRight className="w-4 h-4" />
                 </>
               )}
@@ -145,22 +152,22 @@ export const Login: React.FC<LoginProps> = ({ onNavigate }) => {
             <button
               type="button"
               onClick={handleUseDemo}
-              className="w-full flex items-center justify-center gap-2 py-2 px-3 rounded-xl border border-slate-700 bg-slate-800/60 hover:bg-slate-800 text-xs font-medium text-slate-300 hover:text-white transition-colors"
+              className="w-full flex items-center justify-center gap-2 py-2 px-3 rounded-xl border border-slate-700 bg-slate-800/60 hover:bg-slate-800 text-xs font-medium text-slate-300 hover:text-white transition-colors cursor-pointer"
             >
               <ShieldCheck className="w-4 h-4 text-emerald-400" />
-              <span>Use Demo Admin Credentials (admin@steelsariya.com)</span>
+              <span>{t('auth.demoCredentials')} (admin@steelsariya.com)</span>
             </button>
           </div>
 
           <div className="mt-6 text-center">
             <p className="text-xs text-slate-400">
-              Don't have an account?{' '}
+              {t('auth.noAccount')}{' '}
               <button
                 type="button"
                 onClick={() => onNavigate('register')}
-                className="font-semibold text-amber-400 hover:text-amber-300 hover:underline ml-1"
+                className="font-semibold text-amber-400 hover:text-amber-300 hover:underline ml-1 cursor-pointer"
               >
-                Register here
+                {t('auth.createAccount')}
               </button>
             </p>
           </div>

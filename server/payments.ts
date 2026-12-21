@@ -248,7 +248,16 @@ paymentsRouter.get('/custom-dues', (req: AuthRequest, res: Response) => {
 
 // Create custom due reminder
 paymentsRouter.post('/custom-dues', (req: AuthRequest, res: Response) => {
-  const { party_name, party_account_number, party_phone, title, due_amount, reminder_date, reminder_time, notes } = req.body;
+  const {
+    party_name,
+    party_account_number,
+    party_phone,
+    title,
+    due_amount,
+    reminder_date,
+    reminder_time,
+    notes,
+  } = req.body;
 
   if (!party_name || !String(party_name).trim()) {
     return res.status(400).json({ success: false, message: 'Party name is required.' });
@@ -291,7 +300,17 @@ paymentsRouter.post('/custom-dues', (req: AuthRequest, res: Response) => {
 // Update custom due reminder
 paymentsRouter.put('/custom-dues/:id', (req: AuthRequest, res: Response) => {
   const { id } = req.params;
-  const { party_name, party_account_number, party_phone, title, due_amount, reminder_date, reminder_time, notes, status } = req.body;
+  const {
+    party_name,
+    party_account_number,
+    party_phone,
+    title,
+    due_amount,
+    reminder_date,
+    reminder_time,
+    notes,
+    status,
+  } = req.body;
 
   const db = getDatabase();
   const due = db.due_reminders.find(d => d.id === id);
