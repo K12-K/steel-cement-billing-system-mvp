@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { Eye, EyeOff, Lock, Mail, User as UserIcon, Building2, ArrowRight } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { useLanguage } from '../context/LanguageContext';
+import { LanguageSwitcher } from '../components/LanguageSwitcher';
 
 interface RegisterProps {
   onNavigate: (view: string) => void;
@@ -8,6 +10,7 @@ interface RegisterProps {
 
 export const Register: React.FC<RegisterProps> = ({ onNavigate }) => {
   const { register } = useAuth();
+  const { t } = useLanguage();
   const [name, setName] = useState<string>('');
   const [email, setEmail] = useState<string>('');
   const [password, setPassword] = useState<string>('');
@@ -21,17 +24,17 @@ export const Register: React.FC<RegisterProps> = ({ onNavigate }) => {
     setError(null);
 
     if (!email.trim() || !password) {
-      setError('Please provide an email address and password.');
+      setError(t('auth.fillAllFields'));
       return;
     }
 
     if (password.length < 6) {
-      setError('Password must be at least 6 characters long.');
+      setError(t('auth.passwordMinLength'));
       return;
     }
 
     if (password !== confirmPassword) {
-      setError('Passwords do not match. Please verify.');
+      setError(t('auth.passwordMismatch'));
       return;
     }
 
@@ -39,12 +42,16 @@ export const Register: React.FC<RegisterProps> = ({ onNavigate }) => {
     const success = await register(email.trim(), password, name.trim());
     setLoading(false);
     if (!success) {
-      setError('Could not complete registration. Check if email is already in use.');
+      setError(t('auth.registerFailed'));
     }
   };
 
   return (
     <div className="min-h-screen bg-slate-950 flex flex-col justify-center py-12 sm:px-6 lg:px-8 relative overflow-hidden">
+      <div className="absolute top-4 right-4 z-20">
+        <LanguageSwitcher />
+      </div>
+
       <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-96 h-96 bg-amber-600/10 rounded-full blur-3xl pointer-events-none" />
 
       <div className="sm:mx-auto sm:w-full sm:max-w-md relative z-10 px-4">
@@ -53,10 +60,10 @@ export const Register: React.FC<RegisterProps> = ({ onNavigate }) => {
             <Building2 className="w-8 h-8" />
           </div>
           <h2 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
-            Create Business Account
+            {t('auth.registerTitle')}
           </h2>
           <p className="mt-2 text-xs sm:text-sm text-slate-400">
-            Register your email to manage bills, materials, and customer credit ledger.
+            {t('auth.registerSub')}
           </p>
         </div>
 
@@ -70,7 +77,7 @@ export const Register: React.FC<RegisterProps> = ({ onNavigate }) => {
 
             <div>
               <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
-                Full Name / Business Manager Name
+                {t('auth.fullName')}
               </label>
               <div className="relative">
                 <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
@@ -80,7 +87,7 @@ export const Register: React.FC<RegisterProps> = ({ onNavigate }) => {
                   type="text"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  placeholder="e.g. Ramesh Patel"
+                  placeholder="Ramesh Patel"
                   className="w-full pl-10 pr-4 py-2.5 bg-slate-950/80 border border-slate-700/80 rounded-xl text-sm text-white placeholder-slate-500 focus:outline-hidden focus:border-amber-500"
                 />
               </div>
@@ -88,7 +95,7 @@ export const Register: React.FC<RegisterProps> = ({ onNavigate }) => {
 
             <div>
               <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
-                Email Address <span className="text-rose-400">*</span>
+                {t('auth.email')} <span className="text-rose-400">*</span>
               </label>
               <div className="relative">
                 <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
@@ -107,7 +114,7 @@ export const Register: React.FC<RegisterProps> = ({ onNavigate }) => {
 
             <div>
               <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
-                Password <span className="text-rose-400">*</span>
+                {t('auth.password')} <span className="text-rose-400">*</span>
               </label>
               <div className="relative">
                 <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
@@ -117,14 +124,14 @@ export const Register: React.FC<RegisterProps> = ({ onNavigate }) => {
                   type={showPassword ? 'text' : 'password'}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Min 6 characters"
+                  placeholder="••••••"
                   required
                   className="w-full pl-10 pr-10 py-2.5 bg-slate-950/80 border border-slate-700/80 rounded-xl text-sm text-white placeholder-slate-500 focus:outline-hidden focus:border-amber-500"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 hover:text-slate-200"
+                  className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 hover:text-slate-200 cursor-pointer"
                 >
                   {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
@@ -133,7 +140,7 @@ export const Register: React.FC<RegisterProps> = ({ onNavigate }) => {
 
             <div>
               <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
-                Confirm Password <span className="text-rose-400">*</span>
+                {t('auth.confirmPassword')} <span className="text-rose-400">*</span>
               </label>
               <div className="relative">
                 <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
@@ -143,7 +150,7 @@ export const Register: React.FC<RegisterProps> = ({ onNavigate }) => {
                   type={showPassword ? 'text' : 'password'}
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
-                  placeholder="Re-enter password"
+                  placeholder="••••••"
                   required
                   className="w-full pl-10 pr-4 py-2.5 bg-slate-950/80 border border-slate-700/80 rounded-xl text-sm text-white placeholder-slate-500 focus:outline-hidden focus:border-amber-500"
                 />
@@ -153,16 +160,16 @@ export const Register: React.FC<RegisterProps> = ({ onNavigate }) => {
             <button
               type="submit"
               disabled={loading}
-              className="w-full mt-2 flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-sm font-semibold text-white bg-amber-600 hover:bg-amber-500 active:bg-amber-700 shadow-lg shadow-amber-950/50 transition-colors disabled:opacity-50"
+              className="w-full mt-2 flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-sm font-semibold text-white bg-amber-600 hover:bg-amber-500 active:bg-amber-700 shadow-lg shadow-amber-950/50 transition-colors disabled:opacity-50 cursor-pointer"
             >
               {loading ? (
                 <>
                   <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                  Creating account...
+                  {t('auth.registering')}
                 </>
               ) : (
                 <>
-                  <span>Create Account</span>
+                  <span>{t('auth.registerBtn')}</span>
                   <ArrowRight className="w-4 h-4" />
                 </>
               )}
@@ -171,13 +178,13 @@ export const Register: React.FC<RegisterProps> = ({ onNavigate }) => {
 
           <div className="mt-6 text-center pt-4 border-t border-slate-800">
             <p className="text-xs text-slate-400">
-              Already have an account?{' '}
+              {t('auth.hasAccount')}{' '}
               <button
                 type="button"
                 onClick={() => onNavigate('login')}
-                className="font-semibold text-amber-400 hover:text-amber-300 hover:underline ml-1"
+                className="font-semibold text-amber-400 hover:text-amber-300 hover:underline ml-1 cursor-pointer"
               >
-                Sign in here
+                {t('auth.signInLink')}
               </button>
             </p>
           </div>

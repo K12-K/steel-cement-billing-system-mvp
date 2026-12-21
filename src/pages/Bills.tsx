@@ -24,7 +24,10 @@ import { useToast } from '../context/ToastContext';
 import { ConfirmationModal } from '../components/ConfirmationModal';
 import { RecordPaymentModal } from '../components/RecordPaymentModal';
 import { InvoiceDocument } from '../components/InvoiceDocument';
+import { PaperSizeToggle } from '../components/PaperSizeToggle';
 import { shareOrDownloadPdf } from '../utils/invoicePdf';
+import { PaperSize, normalizePaperSize } from '../utils/paperSize';
+import { useLanguage } from '../context/LanguageContext';
 
 interface BillsProps {
   onNavigate: (view: string, id?: string) => void;
@@ -32,6 +35,7 @@ interface BillsProps {
 
 export const Bills: React.FC<BillsProps> = ({ onNavigate }) => {
   const { showToast } = useToast();
+  const { t, tCategory, tPaymentStatus, tServerMessage } = useLanguage();
   const [bills, setBills] = useState<Bill[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
@@ -63,6 +67,7 @@ export const Bills: React.FC<BillsProps> = ({ onNavigate }) => {
   });
 
   const [sharingBillId, setSharingBillId] = useState<string | null>(null);
+  const [paperSize, setPaperSize] = useState<PaperSize>('a4');
 
   const fetchProductsList = useCallback(async () => {
     try {
@@ -94,15 +99,30 @@ export const Bills: React.FC<BillsProps> = ({ onNavigate }) => {
         setTotalCount(res.pagination.total);
       }
     } catch (err: any) {
-      showToast(err.message || 'Failed to fetch bills.', 'error');
+      showToast(tServerMessage(err.message) || t('bills.loadError'), 'error');
     } finally {
       setLoading(false);
     }
-  }, [search, paymentStatus, productId, fromDate, toDate, sortBy, sortOrder, page, showToast]);
+  }, [search, paymentStatus, productId, fromDate, toDate, sortBy, sortOrder, page, showToast, t, tServerMessage]);
 
   useEffect(() => {
     fetchProductsList();
   }, [fetchProductsList]);
+
+  useEffect(() => {
+    let active = true;
+    api.settings
+      .get()
+      .then((res) => {
+        if (active && res.success && res.settings) {
+          setPaperSize(normalizePaperSize(res.settings.default_share_paper_size, 'a4'));
+        }
+      })
+      .catch(() => { });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     fetchBills();
@@ -113,19 +133,19 @@ export const Bills: React.FC<BillsProps> = ({ onNavigate }) => {
     try {
       const res = await api.bills.delete(deleteConfirmation.billId);
       if (res.success) {
-        showToast(res.message, 'success');
+        showToast(tServerMessage(res.message), 'success');
         setDeleteConfirmation({ isOpen: false, billId: null, billNumber: '' });
         fetchBills();
       }
     } catch (err: any) {
-      showToast(err.message || 'Failed to archive bill.', 'error');
+      showToast(tServerMessage(err.message) || t('bills.loadError'), 'error');
     }
   };
 
   const handleShareBill = async (bill: Bill) => {
     try {
       setSharingBillId(bill.id);
-      showToast('Generating invoice PDF...', 'info');
+      showToast(t('common.generatingPdf'), 'info');
 
       // Fetch complete bill details with snapshot items & settings if not already present
       let fullBill = bill;
@@ -136,9 +156,14 @@ export const Bills: React.FC<BillsProps> = ({ onNavigate }) => {
         }
       }
 
-      await shareOrDownloadPdf(null, fullBill, (msg, type) => {
-        showToast(msg, type);
-      });
+      await shareOrDownloadPdf(
+        null,
+        fullBill,
+        (msg, type) => {
+          showToast(msg, type);
+        },
+        { paperSize }
+      );
     } catch (err: any) {
       showToast(err.message || 'Failed to share invoice PDF.', 'error');
     } finally {
@@ -162,27 +187,28 @@ export const Bills: React.FC<BillsProps> = ({ onNavigate }) => {
         <div>
           <h2 className="text-xl font-bold text-white tracking-tight flex items-center gap-2">
             <Receipt className="w-5 h-5 text-amber-500" />
-            Billing &amp; Invoices Directory
+            {t('bills.title')}
           </h2>
           <p className="text-xs text-slate-400 mt-1">
-            Browse, filter, view Cash Memo / bill layout, print, share, and track credit settlements.
+            {t('bills.subtitle')}
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2.5 flex-wrap">
+          <PaperSizeToggle value={paperSize} onChange={setPaperSize} />
           <button
             onClick={() => fetchBills()}
-            className="p-2.5 rounded-xl border border-slate-700 bg-slate-800/80 hover:bg-slate-700 text-slate-300 hover:text-white transition-colors"
-            title="Refresh list"
+            className="p-2.5 rounded-xl border border-slate-700 bg-slate-800/80 hover:bg-slate-700 text-slate-300 hover:text-white transition-colors cursor-pointer"
+            title={t('common.refresh')}
           >
             <RefreshCw className="w-4 h-4" />
           </button>
           <button
             onClick={() => onNavigate('create-bill')}
-            className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold shadow-lg shadow-amber-950/50 transition-all hover:scale-[1.02]"
+            className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold shadow-lg shadow-amber-950/50 transition-all hover:scale-[1.02] cursor-pointer"
           >
             <Plus className="w-4 h-4" />
-            <span>Generate New Bill</span>
+            <span>{t('dash.createBill')}</span>
           </button>
         </div>
       </div>
@@ -200,7 +226,7 @@ export const Bills: React.FC<BillsProps> = ({ onNavigate }) => {
                 setSearch(e.target.value);
                 setPage(1);
               }}
-              placeholder="Search bill no, A/C No., customer, phone..."
+              placeholder={t('bills.searchPlaceholder')}
               className="w-full pl-9 pr-3 py-2 bg-slate-950/80 border border-slate-700/80 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-hidden focus:border-amber-500"
             />
           </div>
@@ -215,10 +241,10 @@ export const Bills: React.FC<BillsProps> = ({ onNavigate }) => {
               }}
               className="w-full px-3 py-2 bg-slate-950/80 border border-slate-700/80 rounded-xl text-xs font-medium text-white focus:outline-hidden focus:border-amber-500"
             >
-              <option value="All">All Payment Statuses</option>
-              <option value="Full Paid">Full Paid Only</option>
-              <option value="Partial Paid">Partial Paid (Has Balance)</option>
-              <option value="Pending">Pending (0 Received)</option>
+              <option value="All">{tPaymentStatus('All')}</option>
+              <option value="Full Paid">{tPaymentStatus('Full Paid')}</option>
+              <option value="Partial Paid">{tPaymentStatus('Partial Paid')}</option>
+              <option value="Pending">{tPaymentStatus('Pending')}</option>
             </select>
           </div>
 
@@ -232,10 +258,10 @@ export const Bills: React.FC<BillsProps> = ({ onNavigate }) => {
               }}
               className="w-full px-3 py-2 bg-slate-950/80 border border-slate-700/80 rounded-xl text-xs font-medium text-white focus:outline-hidden focus:border-amber-500"
             >
-              <option value="All">All Product Categories</option>
+              <option value="All">{t('bills.allProducts')}</option>
               {products.map(p => (
                 <option key={p.id} value={p.id}>
-                  {p.name} ({p.category})
+                  {p.name} ({tCategory(p.category)})
                 </option>
               ))}
             </select>
@@ -251,7 +277,7 @@ export const Bills: React.FC<BillsProps> = ({ onNavigate }) => {
                 setPage(1);
               }}
               className="w-1/2 px-2.5 py-1.5 bg-slate-950/80 border border-slate-700/80 rounded-xl text-xs text-white focus:outline-hidden focus:border-amber-500"
-              title="From date"
+              title={t('bills.fromDate')}
             />
             <span className="text-slate-500 text-xs">-</span>
             <input
@@ -262,7 +288,7 @@ export const Bills: React.FC<BillsProps> = ({ onNavigate }) => {
                 setPage(1);
               }}
               className="w-1/2 px-2.5 py-1.5 bg-slate-950/80 border border-slate-700/80 rounded-xl text-xs text-white focus:outline-hidden focus:border-amber-500"
-              title="To date"
+              title={t('bills.toDate')}
             />
           </div>
         </div>
@@ -271,13 +297,13 @@ export const Bills: React.FC<BillsProps> = ({ onNavigate }) => {
         {(search || paymentStatus !== 'All' || productId !== 'All' || fromDate || toDate) && (
           <div className="flex justify-between items-center pt-2 border-t border-slate-800 text-xs">
             <span className="text-slate-400">
-              Filtering results: Found {totalCount} matching bills
+              {t('bills.showingCount', { count: bills.length, total: totalCount })}
             </span>
             <button
               onClick={clearFilters}
-              className="text-amber-400 hover:text-amber-300 font-semibold underline"
+              className="text-amber-400 hover:text-amber-300 font-semibold underline cursor-pointer"
             >
-              Reset All Filters
+              {t('common.clearFilters')}
             </button>
           </div>
         )}
@@ -287,22 +313,20 @@ export const Bills: React.FC<BillsProps> = ({ onNavigate }) => {
       {loading ? (
         <div className="flex flex-col items-center justify-center py-16">
           <div className="w-8 h-8 border-3 border-amber-500/20 border-t-amber-500 rounded-full animate-spin" />
-          <p className="mt-3 text-xs text-slate-400">Loading bills...</p>
+          <p className="mt-3 text-xs text-slate-400">{t('common.loading')}</p>
         </div>
       ) : bills.length === 0 ? (
         <div className="p-12 text-center bg-slate-900 border border-slate-800 rounded-2xl">
           <Receipt className="w-12 h-12 text-slate-600 mx-auto mb-3" />
-          <h3 className="text-base font-bold text-white mb-1">No Invoices Found</h3>
+          <h3 className="text-base font-bold text-white mb-1">{t('bills.noBills')}</h3>
           <p className="text-xs text-slate-400 max-w-sm mx-auto mb-4">
-            {search || paymentStatus !== 'All' || fromDate
-              ? 'No bills matched your specified filters. Try resetting the filters.'
-              : 'Create your first bill to see transaction records here.'}
+            {t('bills.noBillsHint')}
           </p>
           <button
             onClick={() => onNavigate('create-bill')}
-            className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-xs font-semibold text-white"
+            className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-xs font-semibold text-white cursor-pointer"
           >
-            + Create Bill
+            + {t('nav.createBill')}
           </button>
         </div>
       ) : (
@@ -311,14 +335,14 @@ export const Bills: React.FC<BillsProps> = ({ onNavigate }) => {
             <table className="w-full text-left text-xs min-w-[720px]">
               <thead>
                 <tr className="border-b border-slate-800 bg-slate-950/60 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
-                  <th className="py-3 px-4 sm:px-6">Bill Number</th>
-                  <th className="py-3 px-4">Date</th>
-                  <th className="py-3 px-4">Customer &amp; Phone</th>
-                  <th className="py-3 px-4 text-right">Total Amount</th>
-                  <th className="py-3 px-4 text-right">Paid</th>
-                  <th className="py-3 px-4 text-right">Pending</th>
-                  <th className="py-3 px-4 text-center">Status</th>
-                  <th className="py-3 px-4 sm:px-6 text-right">Actions</th>
+                  <th className="py-3 px-4 sm:px-6">{t('common.billNo')}</th>
+                  <th className="py-3 px-4">{t('common.date')}</th>
+                  <th className="py-3 px-4">{t('common.party')}</th>
+                  <th className="py-3 px-4 text-right">{t('common.total')}</th>
+                  <th className="py-3 px-4 text-right">{t('bills.paid')}</th>
+                  <th className="py-3 px-4 text-right">{t('bills.pending')}</th>
+                  <th className="py-3 px-4 text-center">{t('common.status')}</th>
+                  <th className="py-3 px-4 sm:px-6 text-right">{t('common.actions')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-800/60">
@@ -386,7 +410,7 @@ export const Bills: React.FC<BillsProps> = ({ onNavigate }) => {
                       {bill.payment_source === 'khata' ? (
                         <div className="inline-flex flex-col items-center gap-0.5">
                           <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
-                            Paid via Khata
+                            {tPaymentStatus('Khata')}
                           </span>
                           {bill.khata_number && (
                             <span className="text-[10px] font-mono text-slate-400">
@@ -396,12 +420,12 @@ export const Bills: React.FC<BillsProps> = ({ onNavigate }) => {
                         </div>
                       ) : (
                         <span className={`px-2 py-0.5 rounded text-[10px] font-semibold ${bill.payment_status === 'Full Paid'
-                          ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
-                          : bill.payment_status === 'Partial Paid'
-                            ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
-                            : 'bg-rose-500/20 text-rose-300 border border-rose-500/30'
+                            ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
+                            : bill.payment_status === 'Partial Paid'
+                              ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
+                              : 'bg-rose-500/20 text-rose-300 border border-rose-500/30'
                           }`}>
-                          {bill.payment_status}
+                          {tPaymentStatus(bill.payment_status)}
                         </span>
                       )}
                     </td>
@@ -412,24 +436,24 @@ export const Bills: React.FC<BillsProps> = ({ onNavigate }) => {
                         {bill.pending_amount > 0 && (
                           <button
                             onClick={() => setPaymentModalBill(bill)}
-                            className="p-1.5 text-emerald-400 hover:text-white rounded-lg hover:bg-emerald-600/30 transition-colors"
-                            title="Record Payment"
+                            className="p-1.5 text-emerald-400 hover:text-white rounded-lg hover:bg-emerald-600/30 transition-colors cursor-pointer"
+                            title={t('bills.recordPayment')}
                           >
                             <CreditCard className="w-3.5 h-3.5" />
                           </button>
                         )}
                         <button
                           onClick={() => onNavigate('bill-detail', bill.id)}
-                          className="p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800 transition-colors"
-                          title="View / Print Bill"
+                          className="p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800 transition-colors cursor-pointer"
+                          title={t('common.view')}
                         >
                           <Eye className="w-3.5 h-3.5" />
                         </button>
                         <button
                           onClick={() => handleShareBill(bill)}
                           disabled={sharingBillId === bill.id}
-                          className="p-1.5 text-slate-400 hover:text-amber-400 rounded-lg hover:bg-slate-800 transition-colors disabled:opacity-50"
-                          title="Share Bill as PDF"
+                          className="p-1.5 text-slate-400 hover:text-amber-400 rounded-lg hover:bg-slate-800 transition-colors disabled:opacity-50 cursor-pointer"
+                          title={t('detail.downloadPdf')}
                         >
                           {sharingBillId === bill.id ? (
                             <Loader2 className="w-3.5 h-3.5 text-amber-400 animate-spin" />
@@ -439,8 +463,8 @@ export const Bills: React.FC<BillsProps> = ({ onNavigate }) => {
                         </button>
                         <button
                           onClick={() => onNavigate('bill-edit', bill.id)}
-                          className="p-1.5 text-slate-400 hover:text-amber-400 rounded-lg hover:bg-slate-800 transition-colors"
-                          title="Edit Bill & Items"
+                          className="p-1.5 text-slate-400 hover:text-amber-400 rounded-lg hover:bg-slate-800 transition-colors cursor-pointer"
+                          title={t('detail.editBill')}
                         >
                           <Edit3 className="w-3.5 h-3.5" />
                         </button>
@@ -452,8 +476,8 @@ export const Bills: React.FC<BillsProps> = ({ onNavigate }) => {
                               billNumber: bill.bill_number,
                             });
                           }}
-                          className="p-1.5 text-slate-400 hover:text-rose-400 rounded-lg hover:bg-rose-500/10 transition-colors"
-                          title="Archive Bill (Restores Stock)"
+                          className="p-1.5 text-slate-400 hover:text-rose-400 rounded-lg hover:bg-rose-500/10 transition-colors cursor-pointer"
+                          title={t('detail.archiveBill')}
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -508,9 +532,9 @@ export const Bills: React.FC<BillsProps> = ({ onNavigate }) => {
       {/* Delete Confirmation Modal */}
       <ConfirmationModal
         isOpen={deleteConfirmation.isOpen}
-        title="Archive Bill"
-        message={`Are you sure you want to soft delete Bill #${deleteConfirmation.billNumber}? Deleting this bill will automatically reverse stock deductions and return items to inventory. Historical payment audits will remain preserved.`}
-        confirmText="Archive Bill & Restore Stock"
+        title={t('bills.archiveTitle')}
+        message={t('bills.archiveMsg', { num: deleteConfirmation.billNumber })}
+        confirmText={t('common.delete')}
         isDestructive={true}
         onClose={() => setDeleteConfirmation({ isOpen: false, billId: null, billNumber: '' })}
         onConfirm={handleDeleteBill}

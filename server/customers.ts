@@ -17,7 +17,7 @@ customersRouter.get('/', (req: AuthRequest, res: Response) => {
 
   if (search && typeof search === 'string') {
     const term = search.toLowerCase().trim();
-    customers = customers.filter(c => 
+    customers = customers.filter(c =>
       c.name.toLowerCase().includes(term) ||
       (c.account_number && c.account_number.toLowerCase().includes(term)) ||
       (c.phone && c.phone.toLowerCase().includes(term)) ||

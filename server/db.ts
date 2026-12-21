@@ -23,6 +23,17 @@ export interface PasswordResetToken {
   used: boolean;
 }
 
+export type ContentLanguage = 'gu' | 'en';
+export type PaperSize = 'a4' | 'a5';
+
+export function isContentLang(value: unknown): value is ContentLanguage {
+  return value === 'gu' || value === 'en';
+}
+
+export function isPaperSize(value: unknown): value is PaperSize {
+  return value === 'a4' || value === 'a5';
+}
+
 export interface Product {
   id: string;
   name: string;
@@ -267,6 +278,9 @@ export interface BusinessSettings {
   ifsc_code: string;
   branch: string;
   terms_conditions: string;
+  default_language?: ContentLanguage;
+  default_print_paper_size?: PaperSize;
+  default_share_paper_size?: PaperSize;
 }
 
 export interface DatabaseSchema {
@@ -978,6 +992,25 @@ export function getDatabase(): DatabaseSchema {
             changed = true;
           }
         }
+        // Strip legacy separate *_gu, *_en, and content_lang keys while preserving primary field text verbatim
+        const stripLegacyLangFields = (record: unknown) => {
+          if (!record || typeof record !== 'object') return;
+          const raw = record as Record<string, unknown>;
+          for (const key of Object.keys(raw)) {
+            if (key === 'content_lang' || key.endsWith('_gu') || key.endsWith('_en')) {
+              delete raw[key];
+              changed = true;
+            }
+          }
+        };
+        for (const p of dbInstance.products || []) stripLegacyLangFields(p);
+        for (const v of dbInstance.variants || []) stripLegacyLangFields(v);
+        for (const c of dbInstance.customers || []) stripLegacyLangFields(c);
+        for (const b of dbInstance.bills || []) stripLegacyLangFields(b);
+        for (const k of dbInstance.khatas || []) stripLegacyLangFields(k);
+        for (const r of dbInstance.rozmel_entries || []) stripLegacyLangFields(r);
+        for (const d of dbInstance.due_reminders || []) stripLegacyLangFields(d);
+        stripLegacyLangFields(dbInstance.settings);
         if (changed) {
           saveDatabase();
         }

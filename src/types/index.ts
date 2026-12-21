@@ -1,3 +1,6 @@
+export type ContentLanguage = 'gu' | 'en';
+export type PaperSize = 'a4' | 'a5';
+
 export interface User {
   id: string;
   email: string;
@@ -237,6 +240,9 @@ export interface BusinessSettings {
   ifsc_code: string;
   branch: string;
   terms_conditions: string;
+  default_language?: ContentLanguage;
+  default_print_paper_size?: PaperSize;
+  default_share_paper_size?: PaperSize;
 }
 
 export interface DashboardKhataItem {

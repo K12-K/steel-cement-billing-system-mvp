@@ -15,6 +15,7 @@ import {
 import { Bill, Customer, Product, LaborChargeItem } from '../types';
 import { api } from '../services/api';
 import { useToast } from '../context/ToastContext';
+import { useLanguage } from '../context/LanguageContext';
 
 interface EditBillItem {
   variant_id: string;
@@ -42,6 +43,7 @@ interface EditBillProps {
 
 export const EditBill: React.FC<EditBillProps> = ({ billId, onNavigate }) => {
   const { showToast } = useToast();
+  const { t, tCategory, tServerMessage } = useLanguage();
   const [bill, setBill] = useState<Bill | null>(null);
   const [products, setProducts] = useState<Product[]>([]);
   const [customers, setCustomers] = useState<Customer[]>([]);
@@ -133,11 +135,11 @@ export const EditBill: React.FC<EditBillProps> = ({ billId, onNavigate }) => {
         setProducts(prodRes.products.filter(p => p.status === 'active'));
       }
     } catch (err: any) {
-      showToast(err.message || 'Failed to load bill for editing.', 'error');
+      showToast(tServerMessage(err.message) || t('bill.loadEditFailed'), 'error');
     } finally {
       setLoading(false);
     }
-  }, [billId, showToast]);
+  }, [billId, showToast, t, tServerMessage]);
 
   useEffect(() => {
     fetchInitialData();
@@ -185,30 +187,116 @@ export const EditBill: React.FC<EditBillProps> = ({ billId, onNavigate }) => {
     });
   };
 
-  const handleAddItemRow = () => {
-    if (products.length === 0) return;
-    const firstProd = products[0];
-    const firstVar = firstProd.variants[0];
-    if (!firstVar) return;
+  const handleProductChange = (index: number, newProductId: string) => {
+    if (!newProductId) {
+      setItems(prev => {
+        const updated = [...prev];
+        updated[index] = {
+          ...updated[index],
+          product_id: '',
+          variant_id: '',
+          product_name_snapshot: '',
+          variant_name_snapshot: '',
+          unit: '',
+          rate: '',
+          total: 0,
+        };
+        return updated;
+      });
+      return;
+    }
 
+    const prod = products.find(p => p.id === newProductId);
+    if (!prod) return;
+
+    setItems(prev => {
+      const updated = [...prev];
+      const qty = parseFloat(updated[index].quantity) || 0;
+      const firstVar = prod.variants[0];
+      if (firstVar) {
+        updated[index] = {
+          ...updated[index],
+          product_id: prod.id,
+          variant_id: firstVar.id,
+          product_name_snapshot: prod.name,
+          variant_name_snapshot: firstVar.variant_name,
+          unit: firstVar.unit,
+          rate: String(firstVar.price),
+          total: Math.round(qty * firstVar.price * 100) / 100,
+        };
+      } else {
+        updated[index] = {
+          ...updated[index],
+          product_id: prod.id,
+          variant_id: '',
+          product_name_snapshot: prod.name,
+          variant_name_snapshot: '',
+          unit: '',
+          rate: '',
+          total: 0,
+        };
+      }
+      return updated;
+    });
+  };
+
+  const handleVariantChange = (index: number, newVariantId: string) => {
+    if (!newVariantId) {
+      setItems(prev => {
+        const updated = [...prev];
+        updated[index] = {
+          ...updated[index],
+          variant_id: '',
+          variant_name_snapshot: '',
+          unit: '',
+          rate: '',
+          total: 0,
+        };
+        return updated;
+      });
+      return;
+    }
+
+    const currentItem = items[index];
+    const prod = products.find(p => p.id === currentItem.product_id);
+    const variant = prod?.variants.find(v => v.id === newVariantId);
+    if (!variant) return;
+
+    setItems(prev => {
+      const updated = [...prev];
+      const qty = parseFloat(updated[index].quantity) || 0;
+      updated[index] = {
+        ...updated[index],
+        variant_id: variant.id,
+        product_name_snapshot: prod ? prod.name : updated[index].product_name_snapshot,
+        variant_name_snapshot: variant.variant_name,
+        unit: variant.unit,
+        rate: String(variant.price),
+        total: Math.round(qty * variant.price * 100) / 100,
+      };
+      return updated;
+    });
+  };
+
+  const handleAddItemRow = () => {
     setItems(prev => [
       ...prev,
       {
-        variant_id: firstVar.id,
-        product_id: firstProd.id,
-        product_name_snapshot: firstProd.name,
-        variant_name_snapshot: firstVar.variant_name,
-        unit: firstVar.unit,
-        quantity: '10',
-        rate: String(firstVar.price),
-        total: Math.round(10 * firstVar.price * 100) / 100,
+        variant_id: '',
+        product_id: '',
+        product_name_snapshot: '',
+        variant_name_snapshot: '',
+        unit: '',
+        quantity: '',
+        rate: '',
+        total: 0,
       },
     ]);
   };
 
   const handleRemoveItemRow = (index: number) => {
     if (items.length <= 1) {
-      setError('Bill must have at least one product item.');
+      setError(t('bill.mustHaveOneItem'));
       return;
     }
     setItems(prev => prev.filter((_, idx) => idx !== index));
@@ -220,7 +308,7 @@ export const EditBill: React.FC<EditBillProps> = ({ billId, onNavigate }) => {
       ...prev,
       {
         id: `labor_${Date.now()}_${Math.random().toString(36).substring(2, 5)}`,
-        description: 'Loading / Unloading (Majuri)',
+        description: t('bill.defaultLoadingDesc'),
         quantity: '1',
         rate: '500',
         amount: 500,
@@ -255,22 +343,34 @@ export const EditBill: React.FC<EditBillProps> = ({ billId, onNavigate }) => {
     setError(null);
 
     if (!customerName.trim() || (!customerPhone.trim() && !customerAccountNumber.trim())) {
-      setError('Customer name and either Party Account Number or Phone Number are required.');
+      setError(t('bill.customerRequired'));
       return;
     }
 
     if (items.length === 0) {
-      setError('Bill must have at least one item.');
+      setError(t('bill.mustHaveOneItem'));
       return;
     }
 
+    for (const it of items) {
+      if (!it.product_id || !it.variant_id) {
+        setError(t('bill.selectProductVariantError'));
+        return;
+      }
+      const qtyNum = parseFloat(it.quantity);
+      if (isNaN(qtyNum) || qtyNum <= 0) {
+        setError(t('bill.validItemQtyError'));
+        return;
+      }
+    }
+
     if (parsedDiscount > grossBeforeDiscount) {
-      setError(`Net discount (₹${parsedDiscount}) cannot exceed gross total (₹${grossBeforeDiscount}).`);
+      setError(t('bill.discountExceedsGross', { discount: parsedDiscount, gross: grossBeforeDiscount }));
       return;
     }
 
     if (bill && bill.payment_source !== 'khata' && bill.paid_amount > totalAmount) {
-      setError(`New bill total (₹${totalAmount}) cannot be less than already recorded payments (₹${bill.paid_amount}).`);
+      setError(t('bill.cannotLessThanPaid', { total: totalAmount, paid: bill.paid_amount }));
       return;
     }
 
@@ -278,7 +378,7 @@ export const EditBill: React.FC<EditBillProps> = ({ billId, onNavigate }) => {
       .filter(l => l.description.trim() || l.amount > 0)
       .map(l => ({
         id: l.id,
-        description: l.description.trim() || 'Labor Charges (Majuri)',
+        description: l.description.trim() || t('bill.defaultLaborDesc'),
         quantity: parseFloat(l.quantity) || 1,
         rate: parseFloat(l.rate) || 0,
         amount: l.amount,
@@ -308,12 +408,13 @@ export const EditBill: React.FC<EditBillProps> = ({ billId, onNavigate }) => {
 
       const res = await api.bills.update(billId, payload);
       if (res.success) {
-        showToast(res.message, 'success');
+        showToast(tServerMessage(res.message), 'success');
         onNavigate('bill-detail', billId);
       }
     } catch (err: any) {
-      setError(err.message || 'Failed to update bill.');
-      showToast(err.message || 'Failed to update bill.', 'error');
+      const msg = tServerMessage(err.message) || t('bill.updateFailed');
+      setError(msg);
+      showToast(msg, 'error');
     } finally {
       setIsSubmitting(false);
     }
@@ -323,7 +424,7 @@ export const EditBill: React.FC<EditBillProps> = ({ billId, onNavigate }) => {
     return (
       <div className="flex flex-col items-center justify-center min-h-[60vh]">
         <div className="w-8 h-8 border-3 border-amber-500/20 border-t-amber-500 rounded-full animate-spin" />
-        <p className="mt-3 text-xs text-slate-400">Loading bill for revision...</p>
+        <p className="mt-3 text-xs text-slate-400">{t('bill.loadingRevision')}</p>
       </div>
     );
   }
@@ -342,10 +443,10 @@ export const EditBill: React.FC<EditBillProps> = ({ billId, onNavigate }) => {
           <div>
             <h2 className="text-xl font-bold text-white tracking-tight flex items-center gap-2">
               <Edit3 className="w-5 h-5 text-amber-500" />
-              Edit Bill #{bill.bill_number}
+              {t('bill.editTitle')} #{bill.bill_number}
             </h2>
             <p className="text-xs text-slate-400 mt-1">
-              Modifying items will automatically reverse previous inventory deductions and apply new stock adjustments.
+              {t('bill.editSub')}
             </p>
           </div>
         </div>
@@ -363,7 +464,7 @@ export const EditBill: React.FC<EditBillProps> = ({ billId, onNavigate }) => {
           <div className="p-4 bg-indigo-500/10 border border-indigo-500/30 rounded-2xl text-xs text-indigo-200 flex items-start gap-2.5">
             <BookOpenCheck className="w-4 h-4 shrink-0 text-indigo-400 mt-0.5" />
             <span>
-              This bill is charged to Khata <strong>{bill.khata_number}</strong>. Updating items or charges will automatically recalculate both inventory and the active Khata balance &amp; stock usage. (Closed Khata bills cannot be edited.)
+              {t('bill.editNoteKhata', { khataNo: bill.khata_number || '' })}
             </span>
           </div>
         )}
@@ -371,13 +472,13 @@ export const EditBill: React.FC<EditBillProps> = ({ billId, onNavigate }) => {
         {/* Customer Information */}
         <div className="p-5 bg-slate-900 border border-slate-800 rounded-2xl shadow-lg space-y-4">
           <h3 className="text-xs font-bold uppercase tracking-wider text-slate-300 pb-2 border-b border-slate-800">
-            Party Account &amp; Customer Information
+            {t('bill.customerSection')}
           </h3>
 
           <div className="grid grid-cols-1 sm:grid-cols-12 gap-4">
             <div className="sm:col-span-3">
               <label className="block text-xs font-semibold text-amber-300 uppercase tracking-wider mb-1.5">
-                Party A/C No.
+                {t('common.accountNo')}
               </label>
               <div className="relative">
                 <Hash className="w-4 h-4 text-amber-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -385,14 +486,14 @@ export const EditBill: React.FC<EditBillProps> = ({ billId, onNavigate }) => {
                   type="text"
                   value={customerAccountNumber}
                   onChange={(e) => handleAccountNumberChange(e.target.value)}
-                  placeholder="e.g. 101"
+                  placeholder="101"
                   className="w-full pl-9 pr-3 py-2.5 bg-slate-950/80 border border-amber-500/40 rounded-xl text-sm font-mono font-bold text-amber-300 focus:outline-hidden focus:border-amber-400"
                 />
               </div>
             </div>
             <div className="sm:col-span-5">
               <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
-                Customer Name <span className="text-rose-400">*</span>
+                {t('bill.customerNameLabel')}
               </label>
               <input
                 type="text"
@@ -404,7 +505,7 @@ export const EditBill: React.FC<EditBillProps> = ({ billId, onNavigate }) => {
             </div>
             <div className="sm:col-span-4">
               <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
-                Phone
+                {t('common.phone')}
               </label>
               <input
                 type="tel"
@@ -418,7 +519,7 @@ export const EditBill: React.FC<EditBillProps> = ({ billId, onNavigate }) => {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
-                Bill Date
+                {t('bill.billDateLabel')}
               </label>
               <input
                 type="date"
@@ -429,7 +530,7 @@ export const EditBill: React.FC<EditBillProps> = ({ billId, onNavigate }) => {
             </div>
             <div>
               <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
-                Village
+                {t('common.village')}
               </label>
               <input
                 type="text"
@@ -445,7 +546,7 @@ export const EditBill: React.FC<EditBillProps> = ({ billId, onNavigate }) => {
         <div className="p-5 bg-slate-900 border border-slate-800 rounded-2xl shadow-lg space-y-4">
           <div className="flex items-center justify-between pb-3 border-b border-slate-800">
             <h3 className="text-xs font-bold uppercase tracking-wider text-slate-300">
-              Material Items ({items.length})
+              {t('bill.itemsSection')} ({items.length})
             </h3>
             <button
               type="button"
@@ -453,72 +554,135 @@ export const EditBill: React.FC<EditBillProps> = ({ billId, onNavigate }) => {
               className="flex items-center gap-1 px-3 py-1.5 rounded-xl bg-amber-600/20 hover:bg-amber-600/30 text-amber-300 border border-amber-500/30 text-xs font-semibold transition-colors"
             >
               <Plus className="w-3.5 h-3.5" />
-              <span>Add Item</span>
+              <span>{t('bill.addItemRow')}</span>
             </button>
           </div>
 
           <div className="space-y-3">
-            {items.map((it, idx) => (
-              <div
-                key={idx}
-                className="p-3 bg-slate-950/70 border border-slate-800 rounded-xl grid grid-cols-1 sm:grid-cols-12 gap-3 items-center"
-              >
-                <div className="sm:col-span-5">
-                  <div className="text-xs font-bold text-white">{it.product_name_snapshot}</div>
-                  <div className="text-[11px] text-slate-400">{it.variant_name_snapshot} ({it.unit})</div>
-                </div>
+            {items.map((it, idx) => {
+              const currentProd = products.find(p => p.id === it.product_id);
+              const availableVariants = currentProd?.variants || [];
+              const currentVar = availableVariants.find(v => v.id === it.variant_id);
+              const hasArchivedProduct = Boolean(it.product_id && !currentProd);
+              const hasArchivedVariant = Boolean(it.variant_id && currentProd && !currentVar);
 
-                <div className="sm:col-span-2">
-                  <label className="text-[10px] text-slate-400 uppercase font-semibold block mb-0.5">
-                    Qty ({it.unit})
-                  </label>
-                  <input
-                    type="number"
-                    step="any"
-                    min="1"
-                    value={it.quantity}
-                    onChange={(e) => handleQtyChange(idx, e.target.value)}
-                    className="w-full px-2.5 py-1.5 bg-slate-900 border border-slate-700 rounded-lg text-xs font-bold text-white focus:outline-hidden focus:border-amber-500"
-                    required
-                  />
-                </div>
+              return (
+                <div
+                  key={idx}
+                  className="p-3.5 bg-slate-950/70 border border-slate-800 rounded-xl grid grid-cols-1 sm:grid-cols-12 gap-3 items-center"
+                >
+                  <div className="sm:col-span-3">
+                    <label className="text-[10px] text-slate-400 uppercase font-semibold block mb-1">
+                      {t('bill.selectProduct')}
+                    </label>
+                    <select
+                      value={it.product_id}
+                      onChange={(e) => handleProductChange(idx, e.target.value)}
+                      className="w-full px-2.5 py-2 bg-slate-900 border border-slate-700 rounded-xl text-xs font-semibold text-white focus:outline-hidden focus:border-amber-500"
+                      required
+                    >
+                      <option value="">{t('bill.chooseProduct')}</option>
+                      {hasArchivedProduct && (
+                        <option value={it.product_id}>
+                          {it.product_name_snapshot || it.product_id}
+                        </option>
+                      )}
+                      {products.map(p => (
+                        <option key={p.id} value={p.id}>
+                          {p.name} ({tCategory(p.category)})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
 
-                <div className="sm:col-span-2">
-                  <label className="text-[10px] text-slate-400 uppercase font-semibold block mb-0.5">
-                    Rate (₹)
-                  </label>
-                  <input
-                    type="number"
-                    step="any"
-                    min="0"
-                    value={it.rate}
-                    onChange={(e) => handleRateChange(idx, e.target.value)}
-                    className="w-full px-2.5 py-1.5 bg-slate-900 border border-slate-700 rounded-lg text-xs font-bold text-white focus:outline-hidden focus:border-amber-500"
-                    required
-                  />
-                </div>
+                  <div className="sm:col-span-3">
+                    <label className="text-[10px] text-slate-400 uppercase font-semibold block mb-1">
+                      {t('bill.productVariantHeader')}
+                    </label>
+                    <select
+                      value={it.variant_id}
+                      onChange={(e) => handleVariantChange(idx, e.target.value)}
+                      disabled={!it.product_id}
+                      className="w-full px-2.5 py-2 bg-slate-900 border border-slate-700 rounded-xl text-xs font-semibold text-white focus:outline-hidden focus:border-amber-500 disabled:opacity-50"
+                      required
+                    >
+                      <option value="">{t('bill.chooseVariant')}</option>
+                      {(hasArchivedProduct || hasArchivedVariant) && (
+                        <option value={it.variant_id}>
+                          {it.variant_name_snapshot || it.variant_id} {it.unit ? `(${it.unit})` : ''}
+                        </option>
+                      )}
+                      {availableVariants.map(v => (
+                        <option key={v.id} value={v.id}>
+                          {v.variant_name} ({v.unit})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
 
-                <div className="sm:col-span-2 text-right">
-                  <label className="text-[10px] text-slate-400 uppercase font-semibold block mb-0.5">
-                    Total
-                  </label>
-                  <span className="text-xs font-black text-white">
-                    ₹{it.total.toLocaleString('en-IN')}
-                  </span>
-                </div>
+                  <div className="sm:col-span-2">
+                    <div className="flex justify-between items-center mb-1">
+                      <label className="text-[10px] text-slate-400 uppercase font-semibold">
+                        {t('common.qty')}{it.unit ? ` (${it.unit})` : ''}
+                      </label>
+                      {currentVar && (
+                        <span className={`text-[10px] font-bold ${currentVar.stock_quantity <= 10 ? 'text-amber-400' : 'text-slate-400'
+                          }`}>
+                          {t('bill.availAbbr')} {currentVar.stock_quantity}
+                        </span>
+                      )}
+                    </div>
+                    <input
+                      type="number"
+                      step="any"
+                      min="0.01"
+                      value={it.quantity}
+                      onChange={(e) => handleQtyChange(idx, e.target.value)}
+                      placeholder="0"
+                      className="w-full px-2.5 py-2 bg-slate-900 border border-slate-700 rounded-xl text-xs font-bold text-white focus:outline-hidden focus:border-amber-500"
+                      required
+                    />
+                  </div>
 
-                <div className="sm:col-span-1 flex justify-end">
-                  <button
-                    type="button"
-                    onClick={() => handleRemoveItemRow(idx)}
-                    disabled={items.length <= 1}
-                    className="p-1.5 text-slate-500 hover:text-rose-400 rounded-lg"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
+                  <div className="sm:col-span-2">
+                    <label className="text-[10px] text-slate-400 uppercase font-semibold block mb-1">
+                      {t('common.rate')}{it.unit ? ` (₹ / ${it.unit})` : ' (₹)'}
+                    </label>
+                    <input
+                      type="number"
+                      step="any"
+                      min="0"
+                      value={it.rate}
+                      onChange={(e) => handleRateChange(idx, e.target.value)}
+                      placeholder="0"
+                      className="w-full px-2.5 py-2 bg-slate-900 border border-slate-700 rounded-xl text-xs font-bold text-white focus:outline-hidden focus:border-amber-500"
+                      required
+                    />
+                  </div>
+
+                  <div className="sm:col-span-1 text-right">
+                    <label className="text-[10px] text-slate-400 uppercase font-semibold block mb-1">
+                      {t('common.total')}
+                    </label>
+                    <span className="text-xs font-black text-white whitespace-nowrap block py-2">
+                      ₹{it.total.toLocaleString('en-IN')}
+                    </span>
+                  </div>
+
+                  <div className="sm:col-span-1 flex justify-end sm:pt-4">
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveItemRow(idx)}
+                      disabled={items.length <= 1}
+                      className="p-1.5 text-slate-500 hover:text-rose-400 rounded-lg disabled:opacity-30"
+                      title={t('bill.removeItem')}
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
 
@@ -527,7 +691,7 @@ export const EditBill: React.FC<EditBillProps> = ({ billId, onNavigate }) => {
           <div className="flex items-center justify-between pb-3 border-b border-slate-800">
             <h3 className="text-xs font-bold uppercase tracking-wider text-slate-300 flex items-center gap-2">
               <Hammer className="w-4 h-4 text-amber-400" />
-              Labor Charges (Majuri) &amp; Net Discount
+              {t('bill.laborSection')}
             </h3>
             <button
               type="button"
@@ -535,7 +699,7 @@ export const EditBill: React.FC<EditBillProps> = ({ billId, onNavigate }) => {
               className="flex items-center gap-1 px-3 py-1.5 rounded-xl bg-amber-600/20 hover:bg-amber-600/30 text-amber-300 border border-amber-500/30 text-xs font-semibold"
             >
               <Plus className="w-3.5 h-3.5" />
-              <span>Add Labor Charge</span>
+              <span>{t('bill.addLaborRow')}</span>
             </button>
           </div>
 
@@ -544,7 +708,7 @@ export const EditBill: React.FC<EditBillProps> = ({ billId, onNavigate }) => {
               {laborItems.map((l, idx) => (
                 <div key={l.id} className="p-3 bg-slate-950/70 border border-slate-800 rounded-xl grid grid-cols-1 sm:grid-cols-12 gap-3 items-center">
                   <div className="sm:col-span-5">
-                    <label className="text-[10px] text-slate-400 uppercase font-semibold block mb-0.5">Description</label>
+                    <label className="text-[10px] text-slate-400 uppercase font-semibold block mb-0.5">{t('common.description')}</label>
                     <input
                       type="text"
                       value={l.description}
@@ -553,7 +717,7 @@ export const EditBill: React.FC<EditBillProps> = ({ billId, onNavigate }) => {
                     />
                   </div>
                   <div className="sm:col-span-2">
-                    <label className="text-[10px] text-slate-400 uppercase font-semibold block mb-0.5">Qty</label>
+                    <label className="text-[10px] text-slate-400 uppercase font-semibold block mb-0.5">{t('common.qty')}</label>
                     <input
                       type="number"
                       step="any"
@@ -564,7 +728,7 @@ export const EditBill: React.FC<EditBillProps> = ({ billId, onNavigate }) => {
                     />
                   </div>
                   <div className="sm:col-span-2">
-                    <label className="text-[10px] text-slate-400 uppercase font-semibold block mb-0.5">Rate (₹)</label>
+                    <label className="text-[10px] text-slate-400 uppercase font-semibold block mb-0.5">{t('common.rate')} (₹)</label>
                     <input
                       type="number"
                       step="any"
@@ -575,7 +739,7 @@ export const EditBill: React.FC<EditBillProps> = ({ billId, onNavigate }) => {
                     />
                   </div>
                   <div className="sm:col-span-2 text-right">
-                    <label className="text-[10px] text-slate-400 uppercase font-semibold block mb-0.5">Amount</label>
+                    <label className="text-[10px] text-slate-400 uppercase font-semibold block mb-0.5">{t('common.amount')}</label>
                     <span className="text-xs font-bold text-amber-300">+₹{l.amount.toLocaleString('en-IN')}</span>
                   </div>
                   <div className="sm:col-span-1 flex justify-end">
@@ -596,7 +760,7 @@ export const EditBill: React.FC<EditBillProps> = ({ billId, onNavigate }) => {
             <div>
               <label className="flex items-center gap-1.5 text-xs font-semibold text-emerald-300 uppercase tracking-wider mb-1.5">
                 <Tag className="w-3.5 h-3.5" />
-                Net Discount (₹)
+                {t('bill.discountLabel')}
               </label>
               <input
                 type="number"
@@ -612,19 +776,19 @@ export const EditBill: React.FC<EditBillProps> = ({ billId, onNavigate }) => {
 
             <div className="p-3.5 bg-slate-950 rounded-xl border border-slate-800 space-y-1 text-xs">
               <div className="flex justify-between text-slate-400">
-                <span>Materials Subtotal:</span>
+                <span>{t('bill.materialSubtotal')}:</span>
                 <span>₹{subtotal.toLocaleString('en-IN')}</span>
               </div>
               <div className="flex justify-between text-amber-300">
-                <span>+ Labor Charges (Majuri):</span>
+                <span>+ {t('bill.laborTotal')}:</span>
                 <span>+₹{laborTotal.toLocaleString('en-IN')}</span>
               </div>
               <div className="flex justify-between text-emerald-400">
-                <span>- Net Discount:</span>
+                <span>- {t('bill.discountLabel')}:</span>
                 <span>-₹{parsedDiscount.toLocaleString('en-IN')}</span>
               </div>
               <div className="flex justify-between items-center pt-1.5 border-t border-slate-800 text-sm">
-                <span className="font-bold text-white uppercase">Updated Bill Total:</span>
+                <span className="font-bold text-white uppercase">{t('bill.finalAmount')}:</span>
                 <span className="text-lg font-black text-white">₹{totalAmount.toLocaleString('en-IN')}</span>
               </div>
             </div>
@@ -636,7 +800,7 @@ export const EditBill: React.FC<EditBillProps> = ({ billId, onNavigate }) => {
           <div className="flex items-center justify-between pb-2 border-b border-slate-800">
             <h3 className="text-xs font-bold uppercase tracking-wider text-slate-300 flex items-center gap-2">
               <Clock className="w-4 h-4 text-amber-400" />
-              Payment Reminder Date &amp; Time + Notes
+              {t('bill.reminderSection')}
             </h3>
             {(reminderDate || reminderTime || reminderNote) && (
               <button
@@ -648,14 +812,14 @@ export const EditBill: React.FC<EditBillProps> = ({ billId, onNavigate }) => {
                 }}
                 className="text-[11px] text-slate-400 hover:text-white underline"
               >
-                Clear Reminder
+                {t('bill.clearReminder')}
               </button>
             )}
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
-              <label className="block text-[11px] font-semibold text-slate-400 mb-1">Reminder Date</label>
+              <label className="block text-[11px] font-semibold text-slate-400 mb-1">{t('bill.reminderDate')}</label>
               <input
                 type="date"
                 value={reminderDate}
@@ -664,7 +828,7 @@ export const EditBill: React.FC<EditBillProps> = ({ billId, onNavigate }) => {
               />
             </div>
             <div>
-              <label className="block text-[11px] font-semibold text-slate-400 mb-1">Reminder Time</label>
+              <label className="block text-[11px] font-semibold text-slate-400 mb-1">{t('bill.reminderTime')}</label>
               <input
                 type="time"
                 value={reminderTime}
@@ -674,12 +838,12 @@ export const EditBill: React.FC<EditBillProps> = ({ billId, onNavigate }) => {
               />
             </div>
             <div>
-              <label className="block text-[11px] font-semibold text-slate-400 mb-1">Reminder Note</label>
+              <label className="block text-[11px] font-semibold text-slate-400 mb-1">{t('bill.reminderNote')}</label>
               <input
                 type="text"
                 value={reminderNote}
                 onChange={(e) => setReminderNote(e.target.value)}
-                placeholder="e.g. Call party before noon"
+                placeholder={t('bill.reminderNotePlaceholder')}
                 className="w-full px-3 py-2 bg-slate-950/80 border border-slate-700/80 rounded-xl text-xs text-white"
               />
             </div>
@@ -687,7 +851,7 @@ export const EditBill: React.FC<EditBillProps> = ({ billId, onNavigate }) => {
 
           <div>
             <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
-              Invoice Notes / Remarks
+              {t('bill.billNotes')}
             </label>
             <input
               type="text"
@@ -705,7 +869,7 @@ export const EditBill: React.FC<EditBillProps> = ({ billId, onNavigate }) => {
             onClick={() => onNavigate('bill-detail', bill.id)}
             className="px-4 py-2 rounded-xl border border-slate-700 bg-slate-800 text-xs font-semibold text-slate-300"
           >
-            Cancel
+            {t('common.cancel')}
           </button>
 
           <button
@@ -714,7 +878,7 @@ export const EditBill: React.FC<EditBillProps> = ({ billId, onNavigate }) => {
             className="flex items-center gap-2 px-6 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-bold text-xs shadow-lg shadow-amber-950/50 disabled:opacity-50"
           >
             <Save className="w-4 h-4" />
-            <span>Save &amp; Recalculate Inventory</span>
+            <span>{t('bill.saveRecalc')}</span>
           </button>
         </div>
       </form>

@@ -3,6 +3,7 @@ import { X, Plus, Trash2, Package, Layers, IndianRupee } from 'lucide-react';
 import { Product } from '../types';
 import { api } from '../services/api';
 import { useToast } from '../context/ToastContext';
+import { useLanguage } from '../context/LanguageContext';
 
 interface ProductFormModalProps {
   isOpen: boolean;
@@ -37,6 +38,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
   onSuccess,
 }) => {
   const { showToast } = useToast();
+  const { t, tCategory, tServerMessage } = useLanguage();
   const [name, setName] = useState<string>('');
   const [category, setCategory] = useState<'Steel Sariya' | 'Cement' | 'Other Equipment' | 'Other Materials'>('Steel Sariya');
   const [description, setDescription] = useState<string>('');
@@ -104,7 +106,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
 
   const handleRemoveVariantRow = (index: number) => {
     if (variants.length <= 1) {
-      setError('Each product must maintain at least one variant.');
+      setError(t('prod.variantRequired'));
       return;
     }
     setVariants(prev => prev.filter((_, idx) => idx !== index));
@@ -123,23 +125,23 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
     setError(null);
 
     if (!name.trim()) {
-      setError('Product name is required.');
+      setError(t('prod.nameRequired'));
       return;
     }
 
     if (variants.length === 0) {
-      setError('At least one variant is required.');
+      setError(t('prod.variantRequired'));
       return;
     }
 
     for (let i = 0; i < variants.length; i++) {
       const v = variants[i];
       if (!v.variant_name.trim()) {
-        setError(`Variant #${i + 1} must have a name.`);
+        setError(`${t('prod.variantName')} (#${i + 1})`);
         return;
       }
       if (!v.unit.trim()) {
-        setError(`Variant #${i + 1} must have a unit.`);
+        setError(`${t('prod.unitLabel')} (#${i + 1})`);
         return;
       }
     }
@@ -179,7 +181,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
           }
         }
 
-        showToast('Product and variants updated successfully.', 'success');
+        showToast(tServerMessage('Product updated successfully.'), 'success');
       } else {
         // Create product with variants
         await api.products.create({
@@ -197,14 +199,15 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
           })),
         });
 
-        showToast('Product and variants registered successfully.', 'success');
+        showToast(tServerMessage('Product created successfully.'), 'success');
       }
 
       onSuccess();
       onClose();
     } catch (err: any) {
-      setError(err.message || 'Error saving product.');
-      showToast(err.message || 'Error saving product.', 'error');
+      const msg = tServerMessage(err.message) || t('prod.loadError');
+      setError(msg);
+      showToast(msg, 'error');
     } finally {
       setIsSubmitting(false);
     }
@@ -212,7 +215,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-xs overflow-y-auto">
-      <div 
+      <div
         className="w-full max-w-3xl bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl overflow-hidden relative my-8 animate-in fade-in zoom-in-95 duration-150"
         role="dialog"
       >
@@ -224,16 +227,17 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
             </div>
             <div>
               <h2 className="text-lg font-bold text-white">
-                {productToEdit ? 'Edit Product & Variants' : 'Add New Product & Variants'}
+                {productToEdit ? t('prod.modalEditTitle') : t('prod.modalAddTitle')}
               </h2>
               <p className="text-xs text-slate-400">
-                Setup product name, category, and multi-variant pricing &amp; stock.
+                {t('common.contentSavedVerbatim')}
               </p>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800 transition-colors"
+            className="p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800 transition-colors cursor-pointer"
+            aria-label={t('common.close')}
           >
             <X className="w-5 h-5" />
           </button>
@@ -250,13 +254,13 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
-                Product Name <span className="text-rose-400">*</span>
+                {t('prod.productName')}
               </label>
               <input
                 type="text"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="e.g. TMT 550D Sariya or Ultratech Cement"
+                placeholder={t('prod.productNamePlaceholder')}
                 className="w-full px-3.5 py-2.5 bg-slate-950/80 border border-slate-700/80 rounded-xl text-sm text-white placeholder-slate-500 focus:outline-hidden focus:border-amber-500"
                 required
               />
@@ -264,7 +268,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
 
             <div>
               <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
-                Category <span className="text-rose-400">*</span>
+                {t('prod.categoryLabel')}
               </label>
               <select
                 value={category}
@@ -272,7 +276,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
                 className="w-full px-3.5 py-2.5 bg-slate-950/80 border border-slate-700/80 rounded-xl text-sm text-white focus:outline-hidden focus:border-amber-500"
               >
                 {CATEGORIES.map(c => (
-                  <option key={c} value={c}>{c}</option>
+                  <option key={c} value={c}>{tCategory(c)}</option>
                 ))}
               </select>
             </div>
@@ -281,28 +285,28 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div className="md:col-span-2">
               <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
-                Description / Technical Specifications (Optional)
+                {t('prod.descriptionLabel')}
               </label>
               <input
                 type="text"
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
-                placeholder="e.g. High corrosion resistance Fe-550D thermo-mechanically treated"
+                placeholder={t('prod.descriptionPlaceholder')}
                 className="w-full px-3.5 py-2 bg-slate-950/80 border border-slate-700/80 rounded-xl text-sm text-white placeholder-slate-500 focus:outline-hidden focus:border-amber-500"
               />
             </div>
 
             <div>
               <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
-                Product Status
+                {t('common.status')}
               </label>
               <select
                 value={status}
                 onChange={(e) => setStatus(e.target.value as any)}
                 className="w-full px-3.5 py-2 bg-slate-950/80 border border-slate-700/80 rounded-xl text-sm text-white focus:outline-hidden focus:border-amber-500"
               >
-                <option value="active">Active (Available for Billing)</option>
-                <option value="inactive">Inactive (Disabled)</option>
+                <option value="active">{t('common.active')}</option>
+                <option value="inactive">{t('common.closed')}</option>
               </select>
             </div>
           </div>
@@ -313,16 +317,16 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
               <div className="flex items-center gap-2">
                 <Layers className="w-4 h-4 text-amber-400" />
                 <h3 className="text-xs font-bold uppercase tracking-wider text-slate-200">
-                  Product Variants ({variants.length})
+                  {t('prod.variantsSection')} ({variants.length})
                 </h3>
               </div>
               <button
                 type="button"
                 onClick={handleAddVariantRow}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-600/20 hover:bg-amber-600/30 text-amber-300 border border-amber-500/30 text-xs font-semibold transition-colors"
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-600/20 hover:bg-amber-600/30 text-amber-300 border border-amber-500/30 text-xs font-semibold transition-colors cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" />
-                <span>Add Another Variant</span>
+                <span>{t('prod.addVariant')}</span>
               </button>
             </div>
 
@@ -401,9 +405,8 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
                       disabled={!!v.id} // if existing variant, use stock-adjust to maintain audit log!
                       onChange={(e) => handleVariantChange(idx, 'stock_quantity', e.target.value)}
                       placeholder="Stock"
-                      className={`w-full px-2.5 py-1.5 bg-slate-900 border border-slate-700 rounded-lg text-xs font-semibold text-white focus:outline-hidden focus:border-amber-500 ${
-                        v.id ? 'opacity-60 cursor-not-allowed' : ''
-                      }`}
+                      className={`w-full px-2.5 py-1.5 bg-slate-900 border border-slate-700 rounded-lg text-xs font-semibold text-white focus:outline-hidden focus:border-amber-500 ${v.id ? 'opacity-60 cursor-not-allowed' : ''
+                        }`}
                       title={v.id ? 'Stock of existing variants should be adjusted via the Adjust Stock modal for audit compliance' : 'Initial stock'}
                       required
                     />
@@ -452,22 +455,22 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
               type="button"
               onClick={onClose}
               disabled={isSubmitting}
-              className="px-4 py-2 text-sm font-medium text-slate-300 bg-slate-800 hover:bg-slate-700 rounded-xl transition-colors"
+              className="px-4 py-2 text-sm font-medium text-slate-300 bg-slate-800 hover:bg-slate-700 rounded-xl transition-colors cursor-pointer"
             >
-              Cancel
+              {t('common.cancel')}
             </button>
             <button
               type="submit"
               disabled={isSubmitting}
-              className="px-5 py-2 text-sm font-semibold text-white bg-amber-600 hover:bg-amber-500 rounded-xl transition-colors shadow-lg shadow-amber-950/50 disabled:opacity-50 flex items-center gap-2"
+              className="px-5 py-2 text-sm font-semibold text-white bg-amber-600 hover:bg-amber-500 rounded-xl transition-colors shadow-lg shadow-amber-950/50 disabled:opacity-50 flex items-center gap-2 cursor-pointer"
             >
               {isSubmitting ? (
                 <>
                   <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                  Saving...
+                  {t('common.saving')}
                 </>
               ) : (
-                'Save Product & Variants'
+                t('prod.saveProduct')
               )}
             </button>
           </div>

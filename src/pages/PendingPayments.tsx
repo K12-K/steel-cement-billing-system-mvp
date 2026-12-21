@@ -20,6 +20,7 @@ import {
 import { Bill, DueReminder } from '../types';
 import { api } from '../services/api';
 import { useToast } from '../context/ToastContext';
+import { useLanguage } from '../context/LanguageContext';
 import { RecordPaymentModal } from '../components/RecordPaymentModal';
 import { ConfirmationModal } from '../components/ConfirmationModal';
 
@@ -40,6 +41,7 @@ function isReminderDueNow(reminderDate: string | null | undefined, reminderTime?
 
 export const PendingPayments: React.FC<PendingPaymentsProps> = ({ onNavigate }) => {
   const { showToast } = useToast();
+  const { t, tPaymentStatus, tServerMessage } = useLanguage();
 
   // Tab & Filter State
   const [activeTab, setActiveTab] = useState<'all' | 'bills' | 'custom'>('all');
@@ -107,11 +109,11 @@ export const PendingPayments: React.FC<PendingPaymentsProps> = ({ onNavigate }) 
         setTotalCustomPendingAmount(customRes.total_pending_amount);
       }
     } catch (err: any) {
-      showToast(err.message || 'Failed to fetch pending dues & reminders.', 'error');
+      showToast(tServerMessage(err.message) || t('pend.loadError'), 'error');
     } finally {
       setLoading(false);
     }
-  }, [search, statusFilter, customStatusFilter, reminderDueOnly, showToast]);
+  }, [search, statusFilter, customStatusFilter, reminderDueOnly, showToast, t, tServerMessage]);
 
   useEffect(() => {
     fetchAllDues();
@@ -137,12 +139,12 @@ export const PendingPayments: React.FC<PendingPaymentsProps> = ({ onNavigate }) 
         reminder_note: billReminderNote.trim(),
       });
       if (res.success) {
-        showToast(res.message || 'Bill reminder updated.', 'success');
+        showToast(tServerMessage(res.message) || t('pend.manualReminderUpdated'), 'success');
         setBillForReminder(null);
         fetchAllDues();
       }
     } catch (err: any) {
-      showToast(err.message || 'Failed to update bill reminder.', 'error');
+      showToast(tServerMessage(err.message) || t('common.noData'), 'error');
     } finally {
       setSavingBillReminder(false);
     }
@@ -158,12 +160,12 @@ export const PendingPayments: React.FC<PendingPaymentsProps> = ({ onNavigate }) 
         reminder_note: '',
       });
       if (res.success) {
-        showToast('Bill reminder cleared.', 'success');
+        showToast(t('pend.manualReminderUpdated'), 'success');
         setBillForReminder(null);
         fetchAllDues();
       }
     } catch (err: any) {
-      showToast(err.message || 'Failed to clear reminder.', 'error');
+      showToast(tServerMessage(err.message) || t('common.noData'), 'error');
     } finally {
       setSavingBillReminder(false);
     }
@@ -199,12 +201,12 @@ export const PendingPayments: React.FC<PendingPaymentsProps> = ({ onNavigate }) 
   const handleSaveCustomDue = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!duePartyName.trim()) {
-      showToast('Party name is required.', 'error');
+      showToast(t('pend.partyRequiredErr'), 'error');
       return;
     }
     const parsedAmt = parseFloat(dueAmount);
     if (isNaN(parsedAmt) || parsedAmt <= 0) {
-      showToast('Please enter a valid due amount greater than zero.', 'error');
+      showToast(t('pend.validAmountErr'), 'error');
       return;
     }
 
@@ -214,7 +216,7 @@ export const PendingPayments: React.FC<PendingPaymentsProps> = ({ onNavigate }) 
         party_name: duePartyName.trim(),
         party_account_number: duePartyAccount.trim(),
         party_phone: duePartyPhone.trim(),
-        title: dueTitle.trim() || 'Manual Payment Follow-up',
+        title: dueTitle.trim() || t('pend.defaultManualTitle'),
         due_amount: parsedAmt,
         reminder_date: dueReminderDate.trim() ? dueReminderDate.trim() : null,
         reminder_time: dueReminderDate.trim() && dueReminderTime.trim() ? dueReminderTime.trim() : null,
@@ -224,20 +226,20 @@ export const PendingPayments: React.FC<PendingPaymentsProps> = ({ onNavigate }) 
       if (editingCustomDue) {
         const res = await api.payments.customDues.update(editingCustomDue.id, payload);
         if (res.success) {
-          showToast('Due reminder updated.', 'success');
+          showToast(t('pend.manualReminderUpdated'), 'success');
           setIsCustomDueModalOpen(false);
           fetchAllDues();
         }
       } else {
         const res = await api.payments.customDues.create(payload);
         if (res.success) {
-          showToast('Manual due reminder added.', 'success');
+          showToast(t('pend.manualReminderAdded'), 'success');
           setIsCustomDueModalOpen(false);
           fetchAllDues();
         }
       }
     } catch (err: any) {
-      showToast(err.message || 'Failed to save due reminder.', 'error');
+      showToast(tServerMessage(err.message) || t('common.noData'), 'error');
     } finally {
       setSavingCustomDue(false);
     }
@@ -249,13 +251,13 @@ export const PendingPayments: React.FC<PendingPaymentsProps> = ({ onNavigate }) 
       const res = await api.payments.customDues.update(due.id, { status: nextStatus });
       if (res.success) {
         showToast(
-          nextStatus === 'settled' ? 'Marked as settled.' : 'Reopened as pending.',
+          nextStatus === 'settled' ? t('pend.markedSettled') : t('pend.reopenedPending'),
           'success'
         );
         fetchAllDues();
       }
     } catch (err: any) {
-      showToast(err.message || 'Failed to update status.', 'error');
+      showToast(tServerMessage(err.message) || t('common.noData'), 'error');
     }
   };
 
@@ -265,12 +267,12 @@ export const PendingPayments: React.FC<PendingPaymentsProps> = ({ onNavigate }) 
       setDeletingCustomDue(true);
       const res = await api.payments.customDues.delete(customDueToDelete.id);
       if (res.success) {
-        showToast('Manual due item deleted.', 'success');
+        showToast(t('pend.manualReminderDeleted'), 'success');
         setCustomDueToDelete(null);
         fetchAllDues();
       }
     } catch (err: any) {
-      showToast(err.message || 'Failed to delete due item.', 'error');
+      showToast(tServerMessage(err.message) || t('common.noData'), 'error');
     } finally {
       setDeletingCustomDue(false);
     }
@@ -296,9 +298,9 @@ export const PendingPayments: React.FC<PendingPaymentsProps> = ({ onNavigate }) 
               <Bell className="w-5 h-5" />
             </span>
             <div>
-              <h2 className="text-xl font-bold text-white tracking-tight">Pending Dues &amp; Reminders</h2>
+              <h2 className="text-xl font-bold text-white tracking-tight">{t('pend.title')}</h2>
               <p className="text-xs text-slate-400">
-                Track pending bill receivables &amp; custom due items with exact manual date and time reminders.
+                {t('pend.subtitle')}
               </p>
             </div>
           </div>
@@ -307,7 +309,7 @@ export const PendingPayments: React.FC<PendingPaymentsProps> = ({ onNavigate }) 
             <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-rose-500/15 border border-rose-500/30 text-rose-300 text-[11px] font-bold mt-1">
               <AlertTriangle className="w-3.5 h-3.5" />
               <span>
-                {totalTriggeredCount} reminder{totalTriggeredCount > 1 ? 's' : ''} due now or overdue!
+                {t('pend.overdueAlert', { count: totalTriggeredCount })}
               </span>
             </div>
           )}
@@ -316,13 +318,16 @@ export const PendingPayments: React.FC<PendingPaymentsProps> = ({ onNavigate }) 
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 shrink-0">
           <div className="p-4 bg-slate-950/80 rounded-xl border border-amber-500/30 text-left sm:text-right">
             <span className="text-[10px] font-bold uppercase tracking-wider text-amber-400 block">
-              Total Outstanding Dues
+              {t('pend.totalOutstanding')}
             </span>
             <div className="text-2xl font-black text-amber-300">
               ₹{combinedPendingTotal.toLocaleString('en-IN')}
             </div>
             <span className="text-[11px] text-slate-400">
-              Bills: ₹{totalPendingBillsAmount.toLocaleString('en-IN')} • Manual: ₹{totalCustomPendingAmount.toLocaleString('en-IN')}
+              {t('pend.billsAndManual', {
+                bills: totalPendingBillsAmount.toLocaleString('en-IN'),
+                manual: totalCustomPendingAmount.toLocaleString('en-IN'),
+              })}
             </span>
           </div>
 
@@ -331,7 +336,7 @@ export const PendingPayments: React.FC<PendingPaymentsProps> = ({ onNavigate }) 
             className="flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold shadow-lg shadow-amber-950/50 transition-all"
           >
             <Plus className="w-4 h-4" />
-            <span>Add Due Reminder</span>
+            <span>{t('pend.addCustomDue')}</span>
           </button>
         </div>
       </div>
@@ -348,7 +353,7 @@ export const PendingPayments: React.FC<PendingPaymentsProps> = ({ onNavigate }) 
                   : 'bg-slate-950 text-slate-400 border-slate-800 hover:text-white'
                 }`}
             >
-              All Pending Dues ({bills.length + customDues.length})
+              {t('pend.allPendingDues')} ({bills.length + customDues.length})
             </button>
             <button
               onClick={() => setActiveTab('bills')}
@@ -357,7 +362,7 @@ export const PendingPayments: React.FC<PendingPaymentsProps> = ({ onNavigate }) 
                   : 'bg-slate-950 text-slate-400 border-slate-800 hover:text-white'
                 }`}
             >
-              Pending Bills ({bills.length})
+              {t('pend.tabBills')} ({bills.length})
             </button>
             <button
               onClick={() => setActiveTab('custom')}
@@ -366,7 +371,7 @@ export const PendingPayments: React.FC<PendingPaymentsProps> = ({ onNavigate }) 
                   : 'bg-slate-950 text-slate-400 border-slate-800 hover:text-white'
                 }`}
             >
-              Manual Due Items ({customDues.length})
+              {t('pend.tabCustom')} ({customDues.length})
             </button>
           </div>
 
@@ -379,13 +384,13 @@ export const PendingPayments: React.FC<PendingPaymentsProps> = ({ onNavigate }) 
                 }`}
             >
               <AlertTriangle className="w-3.5 h-3.5 text-amber-400" />
-              <span>Reminders Due Now ({totalTriggeredCount})</span>
+              <span>{t('pend.remindersDueNow')} ({totalTriggeredCount})</span>
             </button>
 
             <button
               onClick={fetchAllDues}
               className="p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800 transition-colors"
-              title="Refresh"
+              title={t('common.refresh')}
             >
               <RefreshCw className="w-4 h-4" />
             </button>
@@ -400,7 +405,7 @@ export const PendingPayments: React.FC<PendingPaymentsProps> = ({ onNavigate }) 
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search by party name, A/C No., phone, bill number, or title..."
+              placeholder={t('pend.searchPlaceholder')}
               className="w-full pl-9 pr-3 py-2 bg-slate-950/80 border border-slate-700/80 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-hidden focus:border-amber-500"
             />
           </div>
@@ -411,11 +416,11 @@ export const PendingPayments: React.FC<PendingPaymentsProps> = ({ onNavigate }) 
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
               className="w-full px-3 py-2 bg-slate-950/80 border border-slate-700/80 rounded-xl text-xs text-white focus:outline-hidden focus:border-amber-500"
-              aria-label="Filter pending bill status"
+              aria-label={t('pend.filterBillsAll')}
             >
-              <option value="All">Bills: All Pending &amp; Partial</option>
-              <option value="Partial Paid">Bills: Partial Paid Only</option>
-              <option value="Pending">Bills: Pending (0 Paid)</option>
+              <option value="All">{t('pend.filterBillsAll')}</option>
+              <option value="Partial Paid">{t('pend.filterBillsPartial')}</option>
+              <option value="Pending">{t('pend.filterBillsPending')}</option>
             </select>
           </div>
 
@@ -425,11 +430,11 @@ export const PendingPayments: React.FC<PendingPaymentsProps> = ({ onNavigate }) 
               value={customStatusFilter}
               onChange={(e) => setCustomStatusFilter(e.target.value as 'All' | 'pending' | 'settled')}
               className="w-full px-3 py-2 bg-slate-950/80 border border-slate-700/80 rounded-xl text-xs text-white focus:outline-hidden focus:border-amber-500"
-              aria-label="Filter manual due status"
+              aria-label={t('pend.filterManualPending')}
             >
-              <option value="pending">Manual Dues: Pending</option>
-              <option value="settled">Manual Dues: Settled</option>
-              <option value="All">Manual Dues: All</option>
+              <option value="pending">{t('pend.filterManualPending')}</option>
+              <option value="settled">{t('pend.filterManualSettled')}</option>
+              <option value="All">{t('pend.filterManualAll')}</option>
             </select>
           </div>
         </div>
@@ -438,7 +443,7 @@ export const PendingPayments: React.FC<PendingPaymentsProps> = ({ onNavigate }) 
       {loading ? (
         <div className="flex flex-col items-center justify-center py-16">
           <div className="w-8 h-8 border-3 border-amber-500/20 border-t-amber-500 rounded-full animate-spin" />
-          <p className="mt-3 text-xs text-slate-400">Loading pending dues &amp; reminders...</p>
+          <p className="mt-3 text-xs text-slate-400">{t('pend.loadingDues')}</p>
         </div>
       ) : (
         <div className="space-y-6">
@@ -448,21 +453,21 @@ export const PendingPayments: React.FC<PendingPaymentsProps> = ({ onNavigate }) 
               <div className="flex items-center justify-between px-1">
                 <h3 className="text-sm font-bold text-white flex items-center gap-2">
                   <Clock className="w-4 h-4 text-amber-400" />
-                  Pending Bill Receivables ({bills.length})
+                  {t('pend.billReceivables')} ({bills.length})
                 </h3>
                 <span className="text-xs font-semibold text-amber-300">
-                  ₹{totalPendingBillsAmount.toLocaleString('en-IN')} pending
+                  ₹{totalPendingBillsAmount.toLocaleString('en-IN')} {t('pend.pendingSuffix')}
                 </span>
               </div>
 
               {bills.length === 0 ? (
                 <div className="p-10 text-center bg-slate-900 border border-slate-800 rounded-2xl">
                   <Clock className="w-10 h-10 text-emerald-500/60 mx-auto mb-2" />
-                  <h4 className="text-sm font-bold text-white mb-1">No Pending Bills</h4>
+                  <h4 className="text-sm font-bold text-white mb-1">{t('pend.noPendingBills')}</h4>
                   <p className="text-xs text-slate-400 max-w-sm mx-auto">
                     {search || statusFilter !== 'All' || reminderDueOnly
-                      ? 'No pending bills matched your active search or filters.'
-                      : 'All customer bills are fully cleared.'}
+                      ? t('pend.noMatchFilter')
+                      : t('pend.allCleared')}
                   </p>
                 </div>
               ) : (
@@ -471,15 +476,15 @@ export const PendingPayments: React.FC<PendingPaymentsProps> = ({ onNavigate }) 
                     <table className="w-full text-left text-xs">
                       <thead>
                         <tr className="border-b border-slate-800 bg-slate-950/60 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
-                          <th className="py-3 px-4 sm:px-6">Bill Number</th>
-                          <th className="py-3 px-4">Date</th>
-                          <th className="py-3 px-4">Party &amp; A/C No.</th>
-                          <th className="py-3 px-4 text-right">Total</th>
-                          <th className="py-3 px-4 text-right">Paid</th>
-                          <th className="py-3 px-4 text-right">Pending</th>
-                          <th className="py-3 px-4">Manual Reminder</th>
-                          <th className="py-3 px-4 text-center">Status</th>
-                          <th className="py-3 px-4 sm:px-6 text-right">Actions</th>
+                          <th className="py-3 px-4 sm:px-6">{t('common.billNo')}</th>
+                          <th className="py-3 px-4">{t('common.date')}</th>
+                          <th className="py-3 px-4">{t('common.party')}</th>
+                          <th className="py-3 px-4 text-right">{t('common.total')}</th>
+                          <th className="py-3 px-4 text-right">{t('status.Full Paid')}</th>
+                          <th className="py-3 px-4 text-right">{t('common.pending')}</th>
+                          <th className="py-3 px-4">{t('pend.manualReminderCol')}</th>
+                          <th className="py-3 px-4 text-center">{t('common.status')}</th>
+                          <th className="py-3 px-4 sm:px-6 text-right">{t('common.actions')}</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-800/60">
@@ -544,11 +549,11 @@ export const PendingPayments: React.FC<PendingPaymentsProps> = ({ onNavigate }) 
                                       </span>
                                       {dueNow ? (
                                         <span className="px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 text-[10px]">
-                                          Due!
+                                          {t('pend.dueNow')}
                                         </span>
                                       ) : (
                                         <span className="px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 text-[10px]">
-                                          Scheduled
+                                          {t('pend.scheduled')}
                                         </span>
                                       )}
                                     </div>
@@ -563,7 +568,7 @@ export const PendingPayments: React.FC<PendingPaymentsProps> = ({ onNavigate }) 
                                     onClick={() => openBillReminderModal(b)}
                                     className="text-[11px] text-amber-400 hover:text-amber-300 underline font-medium"
                                   >
-                                    + Set Date &amp; Time
+                                    {t('pend.setDateTime')}
                                   </button>
                                 )}
                               </td>
@@ -575,7 +580,7 @@ export const PendingPayments: React.FC<PendingPaymentsProps> = ({ onNavigate }) 
                                       : 'bg-rose-500/20 text-rose-300 border border-rose-500/30'
                                     }`}
                                 >
-                                  {b.payment_status}
+                                  {tPaymentStatus(b.payment_status)}
                                 </span>
                               </td>
 
@@ -586,27 +591,27 @@ export const PendingPayments: React.FC<PendingPaymentsProps> = ({ onNavigate }) 
                                     className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-[11px] shadow-sm transition-colors"
                                   >
                                     <CreditCard className="w-3 h-3" />
-                                    <span>Pay</span>
+                                    <span>{t('pend.payBtn')}</span>
                                   </button>
                                   <button
                                     onClick={() => openBillReminderModal(b)}
                                     className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-300 font-semibold text-[11px] border border-slate-700 transition-colors"
-                                    title="Set or Edit Reminder Date & Time"
+                                    title={t('pend.setBillReminderTitle')}
                                   >
                                     <Bell className="w-3 h-3" />
-                                    <span>Reminder</span>
+                                    <span>{t('pend.reminder')}</span>
                                   </button>
                                   <button
                                     onClick={() => onNavigate('bill-detail', b.id)}
                                     className="p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800 transition-colors"
-                                    title="View Invoice"
+                                    title={t('pend.viewInvoice')}
                                   >
                                     <Eye className="w-3.5 h-3.5" />
                                   </button>
                                   <button
                                     onClick={() => onNavigate('customers', b.customer_id)}
                                     className="p-1.5 text-slate-400 hover:text-amber-400 rounded-lg hover:bg-slate-800 transition-colors"
-                                    title="View Customer Profile"
+                                    title={t('pend.viewCustomerProfile')}
                                   >
                                     <User className="w-3.5 h-3.5" />
                                   </button>
@@ -629,29 +634,30 @@ export const PendingPayments: React.FC<PendingPaymentsProps> = ({ onNavigate }) 
               <div className="flex items-center justify-between px-1">
                 <h3 className="text-sm font-bold text-white flex items-center gap-2">
                   <Bell className="w-4 h-4 text-amber-400" />
-                  Manual Due Items &amp; Reminders ({customDues.length})
+                  {t('pend.manualDueItems')} ({customDues.length})
                 </h3>
                 <button
                   onClick={openCreateCustomDueModal}
                   className="text-xs font-semibold text-amber-400 hover:text-amber-300 flex items-center gap-1"
                 >
                   <Plus className="w-3.5 h-3.5" />
-                  <span>New Due Item</span>
+                  <span>{t('pend.newDueItem')}</span>
                 </button>
               </div>
 
               {customDues.length === 0 ? (
                 <div className="p-10 text-center bg-slate-900 border border-slate-800 rounded-2xl">
                   <Bell className="w-10 h-10 text-amber-500/50 mx-auto mb-2" />
-                  <h4 className="text-sm font-bold text-white mb-1">No Manual Due Items</h4>
+                  <h4 className="text-sm font-bold text-white mb-1">{t('pend.noCustomDues')}</h4>
                   <p className="text-xs text-slate-400 max-w-md mx-auto mb-3">
-                    Add standalone due items with exact date and time reminders for old balances or non-bill follow-ups.
+                    {t('pend.noManualHint')}
                   </p>
                   <button
                     onClick={openCreateCustomDueModal}
-                    className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold transition-colors"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold transition-colors"
                   >
-                    + Add Due Reminder
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>{t('pend.addCustomDue')}</span>
                   </button>
                 </div>
               ) : (
@@ -660,12 +666,12 @@ export const PendingPayments: React.FC<PendingPaymentsProps> = ({ onNavigate }) 
                     <table className="w-full text-left text-xs">
                       <thead>
                         <tr className="border-b border-slate-800 bg-slate-950/60 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
-                          <th className="py-3 px-4 sm:px-6">Party &amp; A/C No.</th>
-                          <th className="py-3 px-4">Due Title &amp; Notes</th>
-                          <th className="py-3 px-4 text-right">Due Amount</th>
-                          <th className="py-3 px-4">Reminder Date &amp; Time</th>
-                          <th className="py-3 px-4 text-center">Status</th>
-                          <th className="py-3 px-4 sm:px-6 text-right">Actions</th>
+                          <th className="py-3 px-4 sm:px-6">{t('common.party')}</th>
+                          <th className="py-3 px-4">{t('pend.dueTitle')}</th>
+                          <th className="py-3 px-4 text-right">{t('pend.dueAmount')}</th>
+                          <th className="py-3 px-4">{t('pend.reminderDateTimeCol')}</th>
+                          <th className="py-3 px-4 text-center">{t('common.status')}</th>
+                          <th className="py-3 px-4 sm:px-6 text-right">{t('common.actions')}</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-800/60">
@@ -716,12 +722,12 @@ export const PendingPayments: React.FC<PendingPaymentsProps> = ({ onNavigate }) 
                                     </span>
                                     {dueNow && (
                                       <span className="px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 text-[10px]">
-                                        Due!
+                                        {t('pend.dueNow')}
                                       </span>
                                     )}
                                   </div>
                                 ) : (
-                                  <span className="text-slate-500 text-[11px]">No date set</span>
+                                  <span className="text-slate-500 text-[11px]">{t('pend.noDateSet')}</span>
                                 )}
                               </td>
 
@@ -732,7 +738,7 @@ export const PendingPayments: React.FC<PendingPaymentsProps> = ({ onNavigate }) 
                                       : 'bg-rose-500/20 text-rose-300 border border-rose-500/30'
                                     }`}
                                 >
-                                  {due.status === 'settled' ? 'Settled' : 'Pending'}
+                                  {due.status === 'settled' ? t('common.settled') : t('common.pending')}
                                 </span>
                               </td>
 
@@ -744,31 +750,31 @@ export const PendingPayments: React.FC<PendingPaymentsProps> = ({ onNavigate }) 
                                         ? 'bg-emerald-600 hover:bg-emerald-500 text-white'
                                         : 'bg-slate-800 hover:bg-slate-700 text-slate-300'
                                       }`}
-                                    title={due.status === 'pending' ? 'Mark Settled' : 'Reopen Pending'}
+                                    title={due.status === 'pending' ? t('pend.markSettled') : t('pend.reopen')}
                                   >
                                     {due.status === 'pending' ? (
                                       <>
                                         <CheckCircle2 className="w-3 h-3" />
-                                        <span>Settle</span>
+                                        <span>{t('pend.settleBtn')}</span>
                                       </>
                                     ) : (
                                       <>
                                         <RotateCcw className="w-3 h-3" />
-                                        <span>Reopen</span>
+                                        <span>{t('pend.reopen')}</span>
                                       </>
                                     )}
                                   </button>
                                   <button
                                     onClick={() => openEditCustomDueModal(due)}
                                     className="p-1.5 text-slate-400 hover:text-amber-400 rounded-lg hover:bg-slate-800 transition-colors"
-                                    title="Edit Due Reminder"
+                                    title={t('pend.editReminder')}
                                   >
                                     <Edit2 className="w-3.5 h-3.5" />
                                   </button>
                                   <button
                                     onClick={() => setCustomDueToDelete(due)}
                                     className="p-1.5 text-slate-400 hover:text-rose-400 rounded-lg hover:bg-slate-800 transition-colors"
-                                    title="Delete Due Item"
+                                    title={t('pend.deleteConfirmTitle')}
                                   >
                                     <Trash2 className="w-3.5 h-3.5" />
                                   </button>
@@ -807,7 +813,7 @@ export const PendingPayments: React.FC<PendingPaymentsProps> = ({ onNavigate }) 
             <div className="px-6 py-4 border-b border-slate-800 flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <Bell className="w-4 h-4 text-amber-400" />
-                <h3 className="text-base font-bold text-white">Set Bill Reminder Date &amp; Time</h3>
+                <h3 className="text-base font-bold text-white">{t('pend.setBillReminderTitle')}</h3>
               </div>
               <button
                 onClick={() => setBillForReminder(null)}
@@ -822,7 +828,7 @@ export const PendingPayments: React.FC<PendingPaymentsProps> = ({ onNavigate }) 
                 <div className="flex justify-between">
                   <span className="font-mono font-bold text-white">{billForReminder.bill_number}</span>
                   <span className="font-bold text-amber-400">
-                    Pending: ₹{billForReminder.pending_amount.toLocaleString('en-IN')}
+                    {t('common.pending')}: ₹{billForReminder.pending_amount.toLocaleString('en-IN')}
                   </span>
                 </div>
                 <div className="text-slate-400">
@@ -834,7 +840,7 @@ export const PendingPayments: React.FC<PendingPaymentsProps> = ({ onNavigate }) 
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">
-                    Reminder Date
+                    {t('bill.reminderDate')}
                   </label>
                   <input
                     type="date"
@@ -845,7 +851,7 @@ export const PendingPayments: React.FC<PendingPaymentsProps> = ({ onNavigate }) 
                 </div>
                 <div>
                   <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">
-                    Reminder Time
+                    {t('bill.reminderTime')}
                   </label>
                   <input
                     type="time"
@@ -859,13 +865,13 @@ export const PendingPayments: React.FC<PendingPaymentsProps> = ({ onNavigate }) 
 
               <div>
                 <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">
-                  Reminder Note (Optional)
+                  {t('pend.reminderNoteOptional')}
                 </label>
                 <input
                   type="text"
                   value={billReminderNote}
                   onChange={(e) => setBillReminderNote(e.target.value)}
-                  placeholder="e.g., Call party at 5 PM for cheque collection"
+                  placeholder={t('pend.reminderNotePlaceholder')}
                   className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-hidden focus:border-amber-500"
                 />
               </div>
@@ -877,7 +883,7 @@ export const PendingPayments: React.FC<PendingPaymentsProps> = ({ onNavigate }) 
                   disabled={savingBillReminder}
                   className="px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 hover:border-rose-500/40 text-rose-400 text-xs font-semibold transition-colors"
                 >
-                  Clear Reminder
+                  {t('bill.clearReminder')}
                 </button>
                 <div className="flex items-center gap-2">
                   <button
@@ -885,14 +891,14 @@ export const PendingPayments: React.FC<PendingPaymentsProps> = ({ onNavigate }) 
                     onClick={() => setBillForReminder(null)}
                     className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold"
                   >
-                    Cancel
+                    {t('common.cancel')}
                   </button>
                   <button
                     type="submit"
                     disabled={savingBillReminder}
                     className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold transition-colors disabled:opacity-50"
                   >
-                    {savingBillReminder ? 'Saving...' : 'Save Reminder'}
+                    {savingBillReminder ? t('common.saving') : t('pend.saveReminderBtn')}
                   </button>
                 </div>
               </div>
@@ -903,13 +909,13 @@ export const PendingPayments: React.FC<PendingPaymentsProps> = ({ onNavigate }) 
 
       {/* Custom Due Item Create / Edit Modal */}
       {isCustomDueModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-xs">
-          <div className="w-full max-w-lg bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl overflow-hidden">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-xs overflow-y-auto">
+          <div className="w-full max-w-lg bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl overflow-hidden my-6">
             <div className="px-6 py-4 border-b border-slate-800 flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <Bell className="w-4 h-4 text-amber-400" />
                 <h3 className="text-base font-bold text-white">
-                  {editingCustomDue ? 'Edit Manual Due Reminder' : 'Add Manual Due Reminder'}
+                  {editingCustomDue ? t('pend.customModalEdit') : t('pend.customModalAdd')}
                 </h3>
               </div>
               <button
@@ -924,26 +930,26 @@ export const PendingPayments: React.FC<PendingPaymentsProps> = ({ onNavigate }) 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div className="sm:col-span-2">
                   <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">
-                    Party Name *
+                    {t('pend.partyName')} *
                   </label>
                   <input
                     type="text"
                     required
                     value={duePartyName}
                     onChange={(e) => setDuePartyName(e.target.value)}
-                    placeholder="Enter party / customer name"
+                    placeholder={t('pend.partyNamePlaceholder')}
                     className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-hidden focus:border-amber-500"
                   />
                 </div>
                 <div>
                   <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">
-                    Party A/C No.
+                    {t('pend.partyAccountOptional')}
                   </label>
                   <input
                     type="text"
                     value={duePartyAccount}
                     onChange={(e) => setDuePartyAccount(e.target.value)}
-                    placeholder="e.g., 101"
+                    placeholder="101"
                     className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-hidden focus:border-amber-500"
                   />
                 </div>
@@ -952,25 +958,25 @@ export const PendingPayments: React.FC<PendingPaymentsProps> = ({ onNavigate }) 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">
-                    Due Title / Reason
+                    {t('pend.dueTitle')}
                   </label>
                   <input
                     type="text"
                     value={dueTitle}
                     onChange={(e) => setDueTitle(e.target.value)}
-                    placeholder="e.g., Opening Khata Balance"
+                    placeholder={t('pend.dueTitlePlaceholder')}
                     className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-hidden focus:border-amber-500"
                   />
                 </div>
                 <div>
                   <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">
-                    Phone Number
+                    {t('pend.phoneOptional')}
                   </label>
                   <input
                     type="text"
                     value={duePartyPhone}
                     onChange={(e) => setDuePartyPhone(e.target.value)}
-                    placeholder="Optional contact number"
+                    placeholder={t('common.phone')}
                     className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-hidden focus:border-amber-500"
                   />
                 </div>
@@ -978,7 +984,7 @@ export const PendingPayments: React.FC<PendingPaymentsProps> = ({ onNavigate }) 
 
               <div>
                 <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">
-                  Due Amount (₹) *
+                  {t('pend.dueAmount')} (₹) *
                 </label>
                 <input
                   type="number"
@@ -987,7 +993,7 @@ export const PendingPayments: React.FC<PendingPaymentsProps> = ({ onNavigate }) 
                   required
                   value={dueAmount}
                   onChange={(e) => setDueAmount(e.target.value)}
-                  placeholder="Enter pending due amount..."
+                  placeholder={t('pend.dueAmountPlaceholder')}
                   className="w-full px-3 py-2.5 bg-slate-950 border border-slate-700 rounded-xl text-sm font-bold text-white placeholder-slate-500 focus:outline-hidden focus:border-amber-500"
                 />
               </div>
@@ -995,7 +1001,7 @@ export const PendingPayments: React.FC<PendingPaymentsProps> = ({ onNavigate }) 
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">
-                    Custom Reminder Date
+                    {t('bill.reminderDate')}
                   </label>
                   <input
                     type="date"
@@ -1006,7 +1012,7 @@ export const PendingPayments: React.FC<PendingPaymentsProps> = ({ onNavigate }) 
                 </div>
                 <div>
                   <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">
-                    Custom Reminder Time
+                    {t('bill.reminderTime')}
                   </label>
                   <input
                     type="time"
@@ -1020,13 +1026,13 @@ export const PendingPayments: React.FC<PendingPaymentsProps> = ({ onNavigate }) 
 
               <div>
                 <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">
-                  Notes (Optional)
+                  {t('common.notes')} ({t('common.optional')})
                 </label>
                 <textarea
                   rows={2}
                   value={dueNotes}
                   onChange={(e) => setDueNotes(e.target.value)}
-                  placeholder="Follow-up instructions or remarks..."
+                  placeholder={t('pend.dueNotesPlaceholder')}
                   className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-hidden focus:border-amber-500 resize-none"
                 />
               </div>
@@ -1037,7 +1043,7 @@ export const PendingPayments: React.FC<PendingPaymentsProps> = ({ onNavigate }) 
                   onClick={() => setIsCustomDueModalOpen(false)}
                   className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold"
                 >
-                  Cancel
+                  {t('common.cancel')}
                 </button>
                 <button
                   type="submit"
@@ -1045,7 +1051,7 @@ export const PendingPayments: React.FC<PendingPaymentsProps> = ({ onNavigate }) 
                   className="flex items-center gap-1.5 px-5 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold shadow-lg transition-colors disabled:opacity-50"
                 >
                   <CheckCircle2 className="w-4 h-4" />
-                  <span>{savingCustomDue ? 'Saving...' : editingCustomDue ? 'Update Due Reminder' : 'Save Due Reminder'}</span>
+                  <span>{savingCustomDue ? t('common.saving') : editingCustomDue ? t('pend.updateDueReminder') : t('pend.saveDueReminder')}</span>
                 </button>
               </div>
             </form>
@@ -1058,13 +1064,16 @@ export const PendingPayments: React.FC<PendingPaymentsProps> = ({ onNavigate }) 
         isOpen={!!customDueToDelete}
         onClose={() => setCustomDueToDelete(null)}
         onConfirm={handleDeleteCustomDueConfirm}
-        title="Delete Due Reminder"
+        title={t('pend.deleteConfirmTitle')}
         message={
           customDueToDelete
-            ? `Are you sure you want to delete the manual due reminder for "${customDueToDelete.party_name}" (₹${customDueToDelete.due_amount.toLocaleString('en-IN')})?`
+            ? t('pend.deleteDueMsg', {
+              name: customDueToDelete.party_name,
+              amount: customDueToDelete.due_amount.toLocaleString('en-IN'),
+            })
             : ''
         }
-        confirmText="Delete"
+        confirmText={t('common.delete')}
         isDestructive
         isLoading={deletingCustomDue}
       />

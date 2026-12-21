@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { Mail, ArrowLeft, Building2, CheckCircle2, KeyRound } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { useLanguage } from '../context/LanguageContext';
+import { LanguageSwitcher } from '../components/LanguageSwitcher';
 
 interface ForgotPasswordProps {
   onNavigate: (view: string) => void;
@@ -9,6 +11,7 @@ interface ForgotPasswordProps {
 
 export const ForgotPassword: React.FC<ForgotPasswordProps> = ({ onNavigate, onCodeGenerated }) => {
   const { forgotPassword } = useAuth();
+  const { t, tServerMessage } = useLanguage();
   const [email, setEmail] = useState<string>('');
   const [loading, setLoading] = useState<boolean>(false);
   const [submitted, setSubmitted] = useState<boolean>(false);
@@ -20,7 +23,7 @@ export const ForgotPassword: React.FC<ForgotPasswordProps> = ({ onNavigate, onCo
     setError(null);
 
     if (!email.trim()) {
-      setError('Please enter your registered email address.');
+      setError(t('auth.enterEmail'));
       return;
     }
 
@@ -33,7 +36,7 @@ export const ForgotPassword: React.FC<ForgotPasswordProps> = ({ onNavigate, onCo
         onCodeGenerated(email.trim(), res.reset_code);
       }
     } catch (err: any) {
-      setError(err.message || 'Error processing request.');
+      setError(tServerMessage(err.message) || t('auth.resetRequestFailed'));
     } finally {
       setLoading(false);
     }
@@ -41,6 +44,10 @@ export const ForgotPassword: React.FC<ForgotPasswordProps> = ({ onNavigate, onCo
 
   return (
     <div className="min-h-screen bg-slate-950 flex flex-col justify-center py-12 sm:px-6 lg:px-8 relative overflow-hidden">
+      <div className="absolute top-4 right-4 z-20">
+        <LanguageSwitcher />
+      </div>
+
       <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-96 h-96 bg-amber-600/10 rounded-full blur-3xl pointer-events-none" />
 
       <div className="sm:mx-auto sm:w-full sm:max-w-md relative z-10 px-4">
@@ -49,10 +56,10 @@ export const ForgotPassword: React.FC<ForgotPasswordProps> = ({ onNavigate, onCo
             <Building2 className="w-8 h-8" />
           </div>
           <h2 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
-            Reset Password
+            {t('auth.forgotTitle')}
           </h2>
           <p className="mt-2 text-xs sm:text-sm text-slate-400">
-            Enter your account email to receive a password reset verification code.
+            {t('auth.forgotSub')}
           </p>
         </div>
 
@@ -67,7 +74,7 @@ export const ForgotPassword: React.FC<ForgotPasswordProps> = ({ onNavigate, onCo
 
               <div>
                 <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
-                  Your Account Email
+                  {t('auth.email')}
                 </label>
                 <div className="relative">
                   <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
@@ -87,15 +94,15 @@ export const ForgotPassword: React.FC<ForgotPasswordProps> = ({ onNavigate, onCo
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-sm font-semibold text-white bg-amber-600 hover:bg-amber-500 active:bg-amber-700 shadow-lg shadow-amber-950/50 transition-colors disabled:opacity-50"
+                className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-sm font-semibold text-white bg-amber-600 hover:bg-amber-500 active:bg-amber-700 shadow-lg shadow-amber-950/50 transition-colors disabled:opacity-50 cursor-pointer"
               >
                 {loading ? (
                   <>
                     <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                    Sending email code...
+                    {t('auth.sendingCode')}
                   </>
                 ) : (
-                  'Send Reset Code'
+                  t('auth.sendCode')
                 )}
               </button>
             </form>
@@ -103,15 +110,12 @@ export const ForgotPassword: React.FC<ForgotPasswordProps> = ({ onNavigate, onCo
             <div className="space-y-4">
               <div className="p-4 bg-emerald-500/10 border border-emerald-500/20 rounded-xl text-center">
                 <CheckCircle2 className="w-8 h-8 text-emerald-400 mx-auto mb-2" />
-                <h3 className="text-sm font-bold text-white mb-1">Reset Code Dispatched</h3>
-                <p className="text-xs text-slate-300 leading-relaxed">
-                  We have simulated sending password reset instructions to{' '}
-                  <span className="font-semibold text-white">{email}</span>.
-                </p>
+                <h3 className="text-sm font-bold text-white mb-1">{t('auth.codeGenerated')}</h3>
+                <p className="text-xs text-slate-300 leading-relaxed break-all">{email}</p>
                 {generatedCode && (
                   <div className="mt-3 p-3 bg-slate-950 rounded-lg border border-slate-700">
                     <span className="text-[11px] text-slate-400 uppercase font-medium block mb-1">
-                      Verification Code:
+                      {t('auth.verificationCode')}:
                     </span>
                     <span className="text-lg font-mono font-bold tracking-widest text-amber-400">
                       {generatedCode}
@@ -123,10 +127,10 @@ export const ForgotPassword: React.FC<ForgotPasswordProps> = ({ onNavigate, onCo
               <button
                 type="button"
                 onClick={() => onNavigate('reset-password')}
-                className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-sm font-semibold text-white bg-emerald-600 hover:bg-emerald-500 transition-colors shadow-lg shadow-emerald-950/40"
+                className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-sm font-semibold text-white bg-emerald-600 hover:bg-emerald-500 transition-colors shadow-lg shadow-emerald-950/40 cursor-pointer"
               >
                 <KeyRound className="w-4 h-4" />
-                Enter Verification Code &amp; New Password
+                {t('auth.proceedToReset')}
               </button>
             </div>
           )}
@@ -135,10 +139,10 @@ export const ForgotPassword: React.FC<ForgotPasswordProps> = ({ onNavigate, onCo
             <button
               type="button"
               onClick={() => onNavigate('login')}
-              className="inline-flex items-center gap-1 text-xs font-semibold text-slate-400 hover:text-white transition-colors"
+              className="inline-flex items-center gap-1 text-xs font-semibold text-slate-400 hover:text-white transition-colors cursor-pointer"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
-              Back to Login
+              {t('auth.backToLogin')}
             </button>
           </div>
         </div>

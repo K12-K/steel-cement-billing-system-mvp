@@ -3,6 +3,7 @@ import { X, UserPlus, Phone, MapPin, Hash } from 'lucide-react';
 import { Customer } from '../types';
 import { api } from '../services/api';
 import { useToast } from '../context/ToastContext';
+import { useLanguage } from '../context/LanguageContext';
 
 interface CustomerFormModalProps {
   isOpen: boolean;
@@ -18,6 +19,7 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
   onSuccess,
 }) => {
   const { showToast } = useToast();
+  const { t, tServerMessage } = useLanguage();
   const [accountNumber, setAccountNumber] = useState<string>('');
   const [name, setName] = useState<string>('');
   const [phone, setPhone] = useState<string>('');
@@ -50,7 +52,7 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
     setError(null);
 
     if (!name.trim() || (!phone.trim() && !accountNumber.trim())) {
-      setError('Customer name and either Party Account Number or Phone Number are required.');
+      setError(t('cust.nameRequired'));
       return;
     }
 
@@ -66,17 +68,18 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
 
       if (customerToEdit) {
         const res = await api.customers.update(customerToEdit.id, payload);
-        showToast(res.message, 'success');
+        showToast(tServerMessage(res.message), 'success');
       } else {
         const res = await api.customers.create(payload);
-        showToast(res.message, 'success');
+        showToast(tServerMessage(res.message), 'success');
       }
 
       onSuccess();
       onClose();
     } catch (err: any) {
-      setError(err.message || 'Failed to save customer.');
-      showToast(err.message || 'Failed to save customer.', 'error');
+      const msg = tServerMessage(err.message) || t('cust.loadError');
+      setError(msg);
+      showToast(msg, 'error');
     } finally {
       setIsSubmitting(false);
     }
@@ -95,16 +98,15 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
             </div>
             <div>
               <h2 className="text-lg font-bold text-white">
-                {customerToEdit ? 'Edit Customer' : 'Add New Customer'}
+                {customerToEdit ? t('cust.modalEditTitle') : t('cust.modalAddTitle')}
               </h2>
-              <p className="text-xs text-slate-400">
-                Assign a unique Party Account Number for quick automatic bill linkage.
-              </p>
+              <p className="text-xs text-slate-400">{t('common.contentSavedVerbatim')}</p>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800 transition-colors"
+            className="p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800 transition-colors cursor-pointer"
+            aria-label={t('common.close')}
           >
             <X className="w-5 h-5" />
           </button>
@@ -120,7 +122,7 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
               <label className="block text-xs font-semibold text-amber-300 uppercase tracking-wider mb-1.5">
-                Party A/C No.
+                {t('cust.accountNumber')}
               </label>
               <div className="relative">
                 <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-amber-400">
@@ -130,7 +132,7 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
                   type="text"
                   value={accountNumber}
                   onChange={(e) => setAccountNumber(e.target.value)}
-                  placeholder="e.g. 105"
+                  placeholder="105"
                   className="w-full pl-9 pr-3 py-2.5 bg-slate-950/80 border border-amber-500/40 rounded-xl text-sm font-mono font-bold text-amber-300 placeholder-slate-500 focus:outline-hidden focus:border-amber-400"
                   autoFocus
                 />
@@ -139,13 +141,13 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
 
             <div className="sm:col-span-2">
               <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
-                Customer / Firm Name <span className="text-rose-400">*</span>
+                {t('cust.customerName')}
               </label>
               <input
                 type="text"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="e.g. Ramesh Patel (Patel Developers)"
+                placeholder={t('cust.customerNamePlaceholder')}
                 className="w-full px-3.5 py-2.5 bg-slate-950/80 border border-slate-700/80 rounded-xl text-sm text-white placeholder-slate-500 focus:outline-hidden focus:border-amber-500"
                 required
               />
@@ -154,8 +156,7 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
 
           <div>
             <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
-              Phone Number {!accountNumber.trim() && <span className="text-rose-400">*</span>}
-              {accountNumber.trim() && <span className="text-[10px] text-slate-400 normal-case font-normal ml-1">(Optional when A/C No. is set)</span>}
+              {t('cust.phoneLabel')} {!accountNumber.trim() && <span className="text-rose-400">*</span>}
             </label>
             <div className="relative">
               <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
@@ -165,7 +166,7 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
                 type="tel"
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
-                placeholder="98250 12345"
+                placeholder={t('cust.phonePlaceholder')}
                 className="w-full pl-9 pr-3.5 py-2.5 bg-slate-950/80 border border-slate-700/80 rounded-xl text-sm text-white placeholder-slate-500 focus:outline-hidden focus:border-amber-500"
                 required={!accountNumber.trim()}
               />
@@ -174,7 +175,7 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
 
           <div>
             <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
-              Village
+              {t('cust.villageLabel')}
             </label>
             <div className="relative">
               <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
@@ -184,7 +185,7 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
                 type="text"
                 value={village}
                 onChange={(e) => setVillage(e.target.value)}
-                placeholder="e.g. Daskroi"
+                placeholder={t('cust.villagePlaceholder')}
                 className="w-full pl-9 pr-3.5 py-2.5 bg-slate-950/80 border border-slate-700/80 rounded-xl text-sm text-white placeholder-slate-500 focus:outline-hidden focus:border-amber-500"
               />
             </div>
@@ -192,13 +193,13 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
 
           <div>
             <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
-              GST Number (Optional)
+              {t('set.gstin')} ({t('common.optional')})
             </label>
             <input
               type="text"
               value={gstNumber}
               onChange={(e) => setGstNumber(e.target.value.toUpperCase())}
-              placeholder="e.g. 24AAACB1234F1Z5"
+              placeholder="24AAACB1234F1Z5"
               className="w-full px-3 py-2 bg-slate-950/80 border border-slate-700/80 rounded-xl text-sm font-mono text-white placeholder-slate-500 focus:outline-hidden focus:border-amber-500"
             />
           </div>
@@ -208,22 +209,22 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
               type="button"
               onClick={onClose}
               disabled={isSubmitting}
-              className="px-4 py-2 text-sm font-medium text-slate-300 bg-slate-800 hover:bg-slate-700 rounded-xl transition-colors"
+              className="px-4 py-2 text-sm font-medium text-slate-300 bg-slate-800 hover:bg-slate-700 rounded-xl transition-colors cursor-pointer"
             >
-              Cancel
+              {t('common.cancel')}
             </button>
             <button
               type="submit"
               disabled={isSubmitting}
-              className="px-5 py-2 text-sm font-semibold text-white bg-amber-600 hover:bg-amber-500 rounded-xl transition-colors shadow-lg shadow-amber-950/50 disabled:opacity-50 flex items-center gap-2"
+              className="px-5 py-2 text-sm font-semibold text-white bg-amber-600 hover:bg-amber-500 rounded-xl transition-colors shadow-lg shadow-amber-950/50 disabled:opacity-50 flex items-center gap-2 cursor-pointer"
             >
               {isSubmitting ? (
                 <>
                   <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                  Saving...
+                  {t('common.saving')}
                 </>
               ) : (
-                'Save Customer Details'
+                t('cust.saveCustomer')
               )}
             </button>
           </div>

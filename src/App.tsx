@@ -6,6 +6,7 @@
 import React, { useState } from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ToastProvider } from './context/ToastContext';
+import { LanguageProvider, useLanguage } from './context/LanguageContext';
 import { Sidebar } from './components/Sidebar';
 import { Navbar } from './components/Navbar';
 
@@ -31,6 +32,7 @@ import { Settings } from './pages/Settings';
 
 function AppContent() {
   const { user, loading, isAuthenticated } = useAuth();
+  const { t } = useLanguage();
 
   // Navigation state
   const [currentPath, setCurrentPath] = useState<string>('dashboard');
@@ -54,7 +56,7 @@ function AppContent() {
       <div className="min-h-screen bg-slate-950 flex flex-col items-center justify-center">
         <div className="w-10 h-10 border-3 border-amber-500/20 border-t-amber-500 rounded-full animate-spin" />
         <p className="mt-4 text-xs font-semibold uppercase tracking-wider text-slate-400">
-          Loading Steel &amp; Cement Billing Portal...
+          {t('app.loading')}
         </p>
       </div>
     );
@@ -92,31 +94,31 @@ function AppContent() {
   const getPageTitle = () => {
     switch (currentPath) {
       case 'dashboard':
-        return 'Business Dashboard';
+        return t('page.dashboard');
       case 'products':
-        return 'Products & Inventory';
+        return t('page.products');
       case 'customers':
-        return 'Customer Directory';
+        return t('page.customers');
       case 'customer-khata':
-        return 'Customer Khata & Hisab';
+        return t('page.customerKhata');
       case 'create-bill':
-        return 'Create Material Bill';
+        return t('page.createBill');
       case 'bills':
-        return 'Invoices & Bills';
+        return t('page.bills');
       case 'bill-detail':
-        return 'Bill / Cash Memo Details';
+        return t('page.billDetail');
       case 'bill-edit':
-        return 'Edit Bill';
+        return t('page.billEdit');
       case 'pending-payments':
-        return 'Pending Dues & Reminders';
+        return t('page.pendingPayments');
       case 'rozmel':
-        return 'Rozmel / Daily Cash Book';
+        return t('page.rozmel');
       case 'payment-audit':
-        return 'Payment Audit Trail';
+        return t('page.paymentAudit');
       case 'settings':
-        return 'Settings & Profile';
+        return t('page.settings');
       default:
-        return 'Steel & Cement Portal';
+        return t('app.portalName');
     }
   };
 
@@ -167,10 +169,12 @@ function AppContent() {
 
 export default function App() {
   return (
-    <ToastProvider>
-      <AuthProvider>
-        <AppContent />
-      </AuthProvider>
-    </ToastProvider>
+    <LanguageProvider>
+      <ToastProvider>
+        <AuthProvider>
+          <AppContent />
+        </AuthProvider>
+      </ToastProvider>
+    </LanguageProvider>
   );
 }
