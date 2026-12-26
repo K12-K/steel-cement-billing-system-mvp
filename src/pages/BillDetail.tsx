@@ -29,7 +29,7 @@ interface BillDetailProps {
 
 export const BillDetail: React.FC<BillDetailProps> = ({ billId, onNavigate }) => {
   const { showToast } = useToast();
-  const { t, tPaymentMode, tServerMessage } = useLanguage();
+  const { language, t, tPaymentMode, tServerMessage } = useLanguage();
   const [bill, setBill] = useState<Bill | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState<boolean>(false);
@@ -85,7 +85,7 @@ export const BillDetail: React.FC<BillDetailProps> = ({ billId, onNavigate }) =>
         (msg, type) => {
           showToast(msg, type);
         },
-        { paperSize }
+        { paperSize, language }
       );
     } catch (err: any) {
       showToast(err.message || 'Could not share invoice PDF.', 'error');
@@ -98,9 +98,14 @@ export const BillDetail: React.FC<BillDetailProps> = ({ billId, onNavigate }) =>
     if (!bill) return;
     try {
       setIsDownloadingPdf(true);
-      const { pdf, fileName } = generateInvoicePdfFromData(bill, { paperSize });
+      const { pdf, fileName } = generateInvoicePdfFromData(bill, { paperSize, language });
       pdf.save(fileName);
-      showToast(`Invoice PDF downloaded (${fileName})!`, 'success');
+      showToast(
+        language === 'gu'
+          ? `બિલ PDF ડાઉનલોડ થઈ (${fileName})!`
+          : `Invoice PDF downloaded (${fileName})!`,
+        'success'
+      );
     } catch (err: any) {
       showToast(err.message || 'Could not download invoice PDF.', 'error');
     } finally {

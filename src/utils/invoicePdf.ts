@@ -1,8 +1,10 @@
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
-import { Bill } from '../types';
+import { Bill, ContentLanguage } from '../types';
 import { numberToIndianRupeesWords } from './numberToWords';
 import { PaperSize, normalizePaperSize } from './paperSize';
+import { generateGujaratiInvoicePdf } from './gujaratiInvoicePdf';
+import { formatPdfDigits, formatPdfMoney } from './gujaratiDigits';
 
 /**
  * Strips characters outside Latin-1/ASCII for standard jsPDF Helvetica font
@@ -27,6 +29,7 @@ function formatRs(amount: number): string {
 
 export interface InvoicePdfOptions {
   paperSize?: PaperSize;
+  language?: ContentLanguage;
 }
 
 /**
@@ -49,6 +52,9 @@ export function generateInvoicePdfFromData(
     options.paperSize ?? settings?.default_share_paper_size,
     'a4'
   );
+  if (options.language === 'gu') {
+    return generateGujaratiInvoicePdf(bill, paperSize);
+  }
   const isA5 = paperSize === 'a5';
 
   const sanitizedBillNum = bill.bill_number.replace(/[^a-zA-Z0-9_-]/g, '_');
@@ -707,8 +713,12 @@ export async function shareOrDownloadPdf(
   options: InvoicePdfOptions = {}
 ): Promise<void> {
   try {
+    const lang: ContentLanguage = options.language === 'gu' ? 'gu' : 'en';
     const { pdf, file, fileName, paperSize } = generateInvoicePdfFromData(bill, options);
-    const docTitle = toPdfSafeText(bill.settings?.bill_header_title, 'Cash Memo');
+    const docTitle =
+      lang === 'gu'
+        ? bill.settings?.bill_header_title?.trim() || 'રોકડ મેમો'
+        : toPdfSafeText(bill.settings?.bill_header_title, 'Cash Memo');
 
     const canShareFiles =
       typeof navigator !== 'undefined' &&
@@ -719,12 +729,20 @@ export async function shareOrDownloadPdf(
     if (canShareFiles) {
       try {
         await navigator.share({
-          title: `${docTitle} ${bill.bill_number} (${paperSize.toUpperCase()})`,
-          text: `${docTitle} #${bill.bill_number} for ${bill.customer_name} (Total: Rs. ${bill.total_amount.toLocaleString('en-IN')})`,
+          title: `${docTitle} ${formatPdfDigits(bill.bill_number, lang)} (${paperSize.toUpperCase()})`,
+          text:
+            lang === 'gu'
+              ? `${docTitle} #${formatPdfDigits(bill.bill_number, 'gu')} • ${bill.customer_name} (કુલ: ${formatPdfMoney(bill.total_amount, 'gu', 2)})`
+              : `${docTitle} #${bill.bill_number} for ${bill.customer_name} (Total: Rs. ${bill.total_amount.toLocaleString('en-IN')})`,
           files: [file],
         });
         if (onNotify) {
-          onNotify(`Shared bill PDF (${paperSize.toUpperCase()}) successfully!`, 'success');
+          onNotify(
+            lang === 'gu'
+              ? `બિલ PDF (${paperSize.toUpperCase()}) સફળતાપૂર્વક શેર થઈ!`
+              : `Shared bill PDF (${paperSize.toUpperCase()}) successfully!`,
+            'success'
+          );
         }
         return;
       } catch (shareErr: any) {
@@ -736,7 +754,12 @@ export async function shareOrDownloadPdf(
 
     pdf.save(fileName);
     if (onNotify) {
-      onNotify(`Bill PDF (${paperSize.toUpperCase()}) generated and downloaded (${fileName})!`, 'success');
+      onNotify(
+        lang === 'gu'
+          ? `બિલ PDF (${paperSize.toUpperCase()}) ડાઉનલોડ થઈ (${fileName})!`
+          : `Bill PDF (${paperSize.toUpperCase()}) generated and downloaded (${fileName})!`,
+        'success'
+      );
     }
   } catch (error: any) {
     if (onNotify) {

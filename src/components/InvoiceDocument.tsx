@@ -4,6 +4,7 @@ import { numberToIndianRupeesWords } from '../utils/numberToWords';
 import { useLanguage } from '../context/LanguageContext';
 
 import { PaperSize } from '../utils/paperSize';
+import { formatPdfDigits, formatPdfMoney, formatPdfNumber } from '../utils/gujaratiDigits';
 
 interface InvoiceDocumentProps {
   bill: Bill;
@@ -28,8 +29,9 @@ export const InvoiceDocument = forwardRef<HTMLDivElement, InvoiceDocumentProps>(
       .filter(Boolean)
       .join(', ');
 
-    const formatMoney = (val: number) =>
-      `₹${val.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    const formatMoney = (val: number) => formatPdfMoney(val, language, 2);
+    const fmtNum = (val: number) => formatPdfNumber(val, language);
+    const fmtDigits = (val: string | number | null | undefined) => formatPdfDigits(val, language);
 
     const materialItems = bill.items || [];
     const laborRows =
@@ -76,7 +78,10 @@ export const InvoiceDocument = forwardRef<HTMLDivElement, InvoiceDocumentProps>(
           </h1>
           {(firmAddress || settings?.phone) && (
             <p className={`${isA5 ? 'text-[9.5px]' : 'text-[11px]'} text-slate-200 mt-0.5 leading-snug`}>
-              {[firmAddress + (settings?.pincode ? ` - ${settings.pincode}` : ''), settings?.phone ? `Ph: ${settings.phone}` : '']
+              {[
+                firmAddress + (settings?.pincode ? ` - ${fmtDigits(settings.pincode)}` : ''),
+                settings?.phone ? `${language === 'gu' ? 'ફોન' : 'Ph'}: ${fmtDigits(settings.phone)}` : '',
+              ]
                 .filter(Boolean)
                 .join('  •  ')}
             </p>
@@ -101,16 +106,16 @@ export const InvoiceDocument = forwardRef<HTMLDivElement, InvoiceDocumentProps>(
           <div className="grid grid-cols-1 sm:grid-cols-12 border-b border-slate-400">
             <div className="sm:col-span-4 px-3 py-2 border-b sm:border-b-0 sm:border-r border-slate-400 flex items-center gap-2">
               <span className="font-bold text-slate-700 shrink-0">{t('inv.billNo')}</span>
-              <span className="font-mono font-black text-slate-950">{bill.bill_number}</span>
+              <span className="font-mono font-black text-slate-950">{fmtDigits(bill.bill_number)}</span>
             </div>
             <div className="sm:col-span-4 px-3 py-2 border-b sm:border-b-0 sm:border-r border-slate-400 flex items-center justify-between gap-2">
               <div>
                 <span className="font-bold text-slate-700 mr-1.5">{t('inv.date')}</span>
-                <span className="font-bold text-slate-950">{bill.bill_date}</span>
+                <span className="font-bold text-slate-950">{fmtDigits(bill.bill_date)}</span>
               </div>
               {bill.customer_account_number && (
                 <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 border border-amber-300 font-mono text-[10px] font-bold">
-                  {t('inv.accountNo')} #{bill.customer_account_number}
+                  {t('inv.accountNo')} #{fmtDigits(bill.customer_account_number)}
                 </span>
               )}
             </div>
@@ -127,7 +132,7 @@ export const InvoiceDocument = forwardRef<HTMLDivElement, InvoiceDocumentProps>(
                   }`}
               >
                 {bill.payment_source === 'khata'
-                  ? `${tPaymentStatus('Khata')}${bill.khata_number ? ` (${bill.khata_number})` : ''}`
+                  ? `${tPaymentStatus('Khata')}${bill.khata_number ? ` (${fmtDigits(bill.khata_number)})` : ''}`
                   : tPaymentStatus(bill.payment_status)}
               </span>
             </div>
@@ -141,7 +146,7 @@ export const InvoiceDocument = forwardRef<HTMLDivElement, InvoiceDocumentProps>(
             </div>
             <div className="sm:col-span-5 px-3 py-2 flex items-center gap-2">
               <span className="font-bold text-slate-700 shrink-0">{t('inv.phone')}</span>
-              <span className="font-semibold text-slate-900">{bill.customer_phone || '-'}</span>
+              <span className="font-semibold text-slate-900">{bill.customer_phone ? fmtDigits(bill.customer_phone) : '-'}</span>
             </div>
           </div>
 
@@ -156,12 +161,16 @@ export const InvoiceDocument = forwardRef<HTMLDivElement, InvoiceDocumentProps>(
             <div className="px-3 py-1.5 border-t border-slate-300 bg-slate-50 flex flex-wrap items-center justify-between gap-2 text-[11px]">
               {bill.reminder_date && (
                 <div className="text-amber-800 font-semibold">
-                  Reminder: {bill.reminder_date}
-                  {bill.reminder_time ? ` at ${bill.reminder_time}` : ''}
+                  {language === 'gu' ? 'યાદગીરી:' : 'Reminder:'} {fmtDigits(bill.reminder_date)}
+                  {bill.reminder_time ? ` ${language === 'gu' ? 'સમય' : 'at'} ${fmtDigits(bill.reminder_time)}` : ''}
                   {bill.reminder_note ? ` (${bill.reminder_note})` : ''}
                 </div>
               )}
-              {bill.notes && <div className="text-slate-600 italic">Note: {bill.notes}</div>}
+              {bill.notes && (
+                <div className="text-slate-600 italic">
+                  {language === 'gu' ? 'નોંધ:' : 'Note:'} {bill.notes}
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -211,7 +220,7 @@ export const InvoiceDocument = forwardRef<HTMLDivElement, InvoiceDocumentProps>(
                     className={`border-b border-slate-300 ${index % 2 === 1 ? 'bg-slate-50/90' : 'bg-white'}`}
                   >
                     <td className="py-2 px-2.5 text-center text-slate-700 font-semibold border-r border-slate-300">
-                      {index + 1}
+                      {fmtDigits(index + 1)}
                     </td>
                     <td className="py-2 px-3 border-r border-slate-300">
                       <span className="font-bold text-slate-900">{item.product_name_snapshot}</span>
@@ -222,7 +231,7 @@ export const InvoiceDocument = forwardRef<HTMLDivElement, InvoiceDocumentProps>(
                       )}
                     </td>
                     <td className="py-2 px-3 text-center font-bold text-slate-900 border-r border-slate-300 whitespace-nowrap">
-                      {item.quantity.toLocaleString('en-IN')} {item.unit}
+                      {fmtNum(item.quantity)} {item.unit}
                     </td>
                     <td className="py-2 px-3 text-right text-slate-800 border-r border-slate-300 whitespace-nowrap">
                       {formatMoney(item.rate)}
@@ -241,16 +250,16 @@ export const InvoiceDocument = forwardRef<HTMLDivElement, InvoiceDocumentProps>(
                       className={`border-b border-slate-300 ${rowIndex % 2 === 1 ? 'bg-amber-50/40' : 'bg-amber-50/20'}`}
                     >
                       <td className="py-2 px-2.5 text-center text-amber-800 font-semibold border-r border-slate-300">
-                        {rowIndex + 1}
+                        {fmtDigits(rowIndex + 1)}
                       </td>
                       <td className="py-2 px-3 border-r border-slate-300">
                         <span className="font-bold text-slate-900">{labor.description}</span>
                         <span className="ml-1.5 text-[10px] font-semibold uppercase px-1.5 py-0.2 bg-amber-100 text-amber-800 rounded">
-                          Majuri / Labor
+                          {language === 'gu' ? 'મજૂરી' : 'Majuri / Labor'}
                         </span>
                       </td>
                       <td className="py-2 px-3 text-center font-bold text-slate-900 border-r border-slate-300 whitespace-nowrap">
-                        {labor.quantity.toLocaleString('en-IN')}
+                        {fmtNum(labor.quantity)}
                       </td>
                       <td className="py-2 px-3 text-right text-slate-800 border-r border-slate-300 whitespace-nowrap">
                         {formatMoney(labor.rate)}
@@ -278,7 +287,7 @@ export const InvoiceDocument = forwardRef<HTMLDivElement, InvoiceDocumentProps>(
             {bill.payment_source === 'khata' ? (
               <div className="pt-2 border-t border-slate-200 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px]">
                 <span className="text-indigo-800 font-bold">
-                  {t('inv.khataSettledNote', { khata: bill.khata_number || '' })}
+                  {t('inv.khataSettledNote', { khata: fmtDigits(bill.khata_number || '') })}
                 </span>
                 {bill.khata_balance_after !== undefined && (
                   <span
@@ -355,7 +364,7 @@ export const InvoiceDocument = forwardRef<HTMLDivElement, InvoiceDocumentProps>(
           <div className="mb-4 border border-slate-400">
             <div className="bg-[#1e3a5f] text-white px-3 py-1.5 flex flex-wrap items-center justify-between gap-2">
               <span className="text-[11px] font-bold uppercase tracking-wider">
-                {t('inv.auditTitle')} ({paymentTrail.length})
+                {t('inv.auditTitle')} ({fmtDigits(paymentTrail.length)})
               </span>
               <span className="text-[10px] font-semibold text-amber-200 uppercase tracking-wide">
                 {tPaymentStatus('Partial Paid')}
@@ -381,10 +390,10 @@ export const InvoiceDocument = forwardRef<HTMLDivElement, InvoiceDocumentProps>(
                       className={`border-b border-slate-300 ${idx % 2 === 1 ? 'bg-slate-50/90' : 'bg-white'}`}
                     >
                       <td className="py-1.5 px-2 text-center font-semibold text-slate-700 border-r border-slate-300">
-                        {idx + 1}
+                        {fmtDigits(idx + 1)}
                       </td>
                       <td className="py-1.5 px-2.5 font-medium text-slate-900 border-r border-slate-300 whitespace-nowrap">
-                        {p.payment_date}
+                        {fmtDigits(p.payment_date)}
                       </td>
                       <td className="py-1.5 px-2.5 font-semibold text-slate-900 border-r border-slate-300 whitespace-nowrap">
                         {tPaymentMode(p.payment_mode)}
@@ -425,18 +434,21 @@ export const InvoiceDocument = forwardRef<HTMLDivElement, InvoiceDocumentProps>(
         {/* Optional Bank Details (only shown if enabled in Profile Settings) */}
         {showBank && (
           <div className="mb-4 p-3 bg-slate-50 border border-slate-300 text-[11px] flex flex-wrap gap-x-6 gap-y-1">
-            <span className="font-bold text-slate-800 uppercase">Bank Details:</span>
-            <span>
-              Bank: <strong className="text-slate-900">{settings?.bank_name || '-'}</strong>
+            <span className="font-bold text-slate-800 uppercase">
+              {language === 'gu' ? 'બેંક વિગતો:' : 'Bank Details:'}
             </span>
             <span>
-              A/C No: <strong className="font-mono text-slate-900">{settings?.account_number || '-'}</strong>
+              {language === 'gu' ? 'બેંક:' : 'Bank:'} <strong className="text-slate-900">{settings?.bank_name || '-'}</strong>
+            </span>
+            <span>
+              {language === 'gu' ? 'ખાતા નં.:' : 'A/C No:'}{' '}
+              <strong className="font-mono text-slate-900">{settings?.account_number ? fmtDigits(settings.account_number) : '-'}</strong>
             </span>
             <span>
               IFSC: <strong className="font-mono text-slate-900">{settings?.ifsc_code || '-'}</strong>
             </span>
             <span>
-              Branch: <strong className="text-slate-900">{settings?.branch || '-'}</strong>
+              {language === 'gu' ? 'શાખા:' : 'Branch:'} <strong className="text-slate-900">{settings?.branch || '-'}</strong>
             </span>
           </div>
         )}

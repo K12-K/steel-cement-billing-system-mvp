@@ -1,7 +1,9 @@
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
-import { Bill, Khata } from '../types';
+import { Bill, ContentLanguage, Khata } from '../types';
 import { PaperSize, normalizePaperSize } from './paperSize';
+import { generateGujaratiKhataStatementPdf } from './gujaratiKhataPdf';
+import { formatPdfDigits, formatPdfMoney } from './gujaratiDigits';
 
 function toPdfSafeText(text: string | undefined | null, fallback = ''): string {
   if (!text) return fallback;
@@ -27,6 +29,7 @@ export interface KhataPdfOptions {
   fromDate?: string;
   toDate?: string;
   paperSize?: PaperSize;
+  language?: ContentLanguage;
 }
 
 export function generateKhataStatementPdf(
@@ -39,6 +42,14 @@ export function generateKhataStatementPdf(
     options.paperSize ?? settings?.default_share_paper_size,
     'a4'
   );
+  if (options.language === 'gu') {
+    return generateGujaratiKhataStatementPdf(khata, {
+      billsOverride: options.billsOverride,
+      fromDate: options.fromDate,
+      toDate: options.toDate,
+      paperSize,
+    });
+  }
   const isA5 = paperSize === 'a5';
 
   const sanitizedNum = khata.khata_number.replace(/[^a-zA-Z0-9_-]/g, '_');
@@ -479,6 +490,7 @@ export async function shareOrDownloadKhataPdf(
   onNotify?: (msg: string, type: 'success' | 'error' | 'info') => void
 ): Promise<void> {
   try {
+    const lang: ContentLanguage = options.language === 'gu' ? 'gu' : 'en';
     const { pdf, file, fileName, paperSize } = generateKhataStatementPdf(khata, options);
 
     const canShareFiles =
@@ -490,11 +502,24 @@ export async function shareOrDownloadKhataPdf(
     if (canShareFiles) {
       try {
         await navigator.share({
-          title: `Khata Statement ${khata.khata_number} (${paperSize.toUpperCase()})`,
-          text: `Khata Hisab for ${khata.customer_name} (${khata.khata_number}) • Remaining Balance: Rs. ${khata.remaining_amount.toLocaleString('en-IN')}`,
+          title:
+            lang === 'gu'
+              ? `ખાતા હિસાબ ${formatPdfDigits(khata.khata_number, 'gu')} (${paperSize.toUpperCase()})`
+              : `Khata Statement ${khata.khata_number} (${paperSize.toUpperCase()})`,
+          text:
+            lang === 'gu'
+              ? `${khata.customer_name} નો ખાતા હિસાબ (${formatPdfDigits(khata.khata_number, 'gu')}) • બાકી બેલેન્સ: ${formatPdfMoney(khata.remaining_amount, 'gu', 2)}`
+              : `Khata Hisab for ${khata.customer_name} (${khata.khata_number}) • Remaining Balance: Rs. ${khata.remaining_amount.toLocaleString('en-IN')}`,
           files: [file],
         });
-        if (onNotify) onNotify(`Shared Khata PDF statement (${paperSize.toUpperCase()})!`, 'success');
+        if (onNotify) {
+          onNotify(
+            lang === 'gu'
+              ? `ખાતા હિસાબ PDF (${paperSize.toUpperCase()}) શેર થઈ!`
+              : `Shared Khata PDF statement (${paperSize.toUpperCase()})!`,
+            'success'
+          );
+        }
         return;
       } catch (shareErr: any) {
         if (shareErr?.name === 'AbortError') return;
@@ -502,14 +527,25 @@ export async function shareOrDownloadKhataPdf(
     }
 
     pdf.save(fileName);
-    if (onNotify) onNotify(`Khata Statement PDF (${paperSize.toUpperCase()}) downloaded (${fileName})!`, 'success');
+    if (onNotify) {
+      onNotify(
+        lang === 'gu'
+          ? `ખાતા હિસાબ PDF (${paperSize.toUpperCase()}) ડાઉનલોડ થઈ (${fileName})!`
+          : `Khata Statement PDF (${paperSize.toUpperCase()}) downloaded (${fileName})!`,
+        'success'
+      );
+    }
   } catch (err: any) {
     if (onNotify) onNotify(err?.message || 'Failed to generate Khata PDF.', 'error');
     throw err;
   }
 }
 
-export function buildKhataWhatsAppShareUrl(khata: Khata, billsOverride?: Bill[]): string {
+export function buildKhataWhatsAppShareUrl(
+  khata: Khata,
+  billsOverride?: Bill[],
+  lang: ContentLanguage = 'en'
+): string {
   const bills = billsOverride ?? khata.bills ?? [];
   const totalBilled = bills.reduce((s, b) => s + b.total_amount, 0);
   const rem =
@@ -517,23 +553,53 @@ export function buildKhataWhatsAppShareUrl(khata: Khata, billsOverride?: Bill[])
       ? khata.closing_balance
       : khata.remaining_amount;
 
-  const lines = [
-    `*KHATA HISAB SUMMARY*`,
-    `Party: ${khata.customer_name}${khata.customer_account_number ? ` (A/C #${khata.customer_account_number})` : ''}`,
-    `Khata No: ${khata.khata_number} (${khata.status === 'active' ? 'Active' : 'Closed'})`,
-    `Period: ${khata.start_date} to ${khata.end_date || 'Present'}`,
-    `Total Advance Credit: Rs. ${khata.total_advance.toLocaleString('en-IN')}`,
-    `Total Billed (${bills.length} bills): Rs. ${totalBilled.toLocaleString('en-IN')}`,
-    `${rem >= 0 ? 'Remaining Balance' : 'Overused / Due'}: Rs. ${Math.abs(rem).toLocaleString('en-IN')}`,
-  ];
+  const lines =
+    lang === 'gu'
+      ? [
+          `*ખાતા હિસાબ સારાંશ*`,
+          `પાર્ટી: ${khata.customer_name}${
+            khata.customer_account_number
+              ? ` (ખાતા નં. #${formatPdfDigits(khata.customer_account_number, 'gu')})`
+              : ''
+          }`,
+          `ખાતા નં.: ${formatPdfDigits(khata.khata_number, 'gu')} (${khata.status === 'active' ? 'ચાલુ' : 'બંધ'})`,
+          `અવધિ: ${formatPdfDigits(khata.start_date, 'gu')} થી ${
+            khata.end_date ? formatPdfDigits(khata.end_date, 'gu') : 'હાલ સુધી'
+          }`,
+          `કુલ એડવાન્સ ક્રેડિટ: ${formatPdfMoney(khata.total_advance, 'gu', 0)}`,
+          `કુલ બિલ (${formatPdfDigits(bills.length, 'gu')} બિલ): ${formatPdfMoney(totalBilled, 'gu', 0)}`,
+          `${rem >= 0 ? 'બાકી બેલેન્સ' : 'બાકી લેવાની રકમ'}: ${formatPdfMoney(Math.abs(rem), 'gu', 0)}`,
+        ]
+      : [
+          `*KHATA HISAB SUMMARY*`,
+          `Party: ${khata.customer_name}${khata.customer_account_number ? ` (A/C #${khata.customer_account_number})` : ''}`,
+          `Khata No: ${khata.khata_number} (${khata.status === 'active' ? 'Active' : 'Closed'})`,
+          `Period: ${khata.start_date} to ${khata.end_date || 'Present'}`,
+          `Total Advance Credit: Rs. ${khata.total_advance.toLocaleString('en-IN')}`,
+          `Total Billed (${bills.length} bills): Rs. ${totalBilled.toLocaleString('en-IN')}`,
+          `${rem >= 0 ? 'Remaining Balance' : 'Overused / Due'}: Rs. ${Math.abs(rem).toLocaleString('en-IN')}`,
+        ];
 
   if (bills.length > 0) {
-    lines.push('', '*Bills:*');
+    lines.push('', lang === 'gu' ? '*બિલ:*' : '*Bills:*');
     bills.slice(0, 15).forEach((b, idx) => {
-      lines.push(`${idx + 1}. ${b.bill_number} (${b.bill_date}) - Rs. ${b.total_amount.toLocaleString('en-IN')}`);
+      if (lang === 'gu') {
+        lines.push(
+          `${formatPdfDigits(idx + 1, 'gu')}. ${formatPdfDigits(b.bill_number, 'gu')} (${formatPdfDigits(
+            b.bill_date,
+            'gu'
+          )}) - ${formatPdfMoney(b.total_amount, 'gu', 0)}`
+        );
+      } else {
+        lines.push(`${idx + 1}. ${b.bill_number} (${b.bill_date}) - Rs. ${b.total_amount.toLocaleString('en-IN')}`);
+      }
     });
     if (bills.length > 15) {
-      lines.push(`...and ${bills.length - 15} more bills (see attached PDF).`);
+      lines.push(
+        lang === 'gu'
+          ? `...અને વધુ ${formatPdfDigits(bills.length - 15, 'gu')} બિલ (જોડેલી PDF જુઓ).`
+          : `...and ${bills.length - 15} more bills (see attached PDF).`
+      );
     }
   }
 

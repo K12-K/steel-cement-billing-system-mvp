@@ -35,7 +35,7 @@ interface BillsProps {
 
 export const Bills: React.FC<BillsProps> = ({ onNavigate }) => {
   const { showToast } = useToast();
-  const { t, tCategory, tPaymentStatus, tServerMessage } = useLanguage();
+  const { language, t, tCategory, tPaymentStatus, tServerMessage } = useLanguage();
   const [bills, setBills] = useState<Bill[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
@@ -162,7 +162,7 @@ export const Bills: React.FC<BillsProps> = ({ onNavigate }) => {
         (msg, type) => {
           showToast(msg, type);
         },
-        { paperSize }
+        { paperSize, language }
       );
     } catch (err: any) {
       showToast(err.message || 'Failed to share invoice PDF.', 'error');
